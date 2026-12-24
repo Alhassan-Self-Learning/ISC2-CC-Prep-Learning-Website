@@ -1,0 +1,133 @@
+:root {
+  /* Achromatic Ledger — Light (Blue-grey ledger ground #f2f4f7, white flat 8px surfaces, cobalt #1d5fbf data hue) */
+  --bg: #f2f4f7;
+  --bg-subtle: #e7ebf0;
+  --surface: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-tint: #f8f9fb;
+  --active-nav: #e4e8ee;
+
+  --ink: #0a0a0a;
+  --ink-secondary: #4a5058;
+  --ink-muted: #5d646e;
+  --border: #dfe3ea;
+  --border-strong: #c8cfd9;
+  --rule: #edf0f4;
+
+  /* Primary chrome action is near-black; data hue is cobalt #1d5fbf */
+  --primary: #141414;
+  --primary-ink: #ffffff;
+  --brand: #1d5fbf;
+  --brand-soft: #e9f1fc;
+  --brand-ink: #164b99;
+
+  --on-accent: #ffffff;
+  --on-danger: #ffffff;
+
+  /* Semantic status (used strictly for pass/fail, traps, warnings) */
+  --danger: #c4242a;
+  --danger-soft: #ffedea;
+  --danger-border: #f5c2c4;
+  --danger-ink: #831c1e;
+
+  --success: #247b50;
+  --success-soft: #dcfae5;
+  --success-border: #a7e4be;
+  --success-ink: #04250e;
+
+  --warn: #92400e;
+  --warn-soft: #fffbeb;
+  --warn-border: #fde68a;
+
+  --info: #1d5fbf;
+  --info-soft: #e9f1fc;
+  --info-border: #bfd6f6;
+
+  /* Unified single data hue across all 6 domains (no rainbow chrome) */
+  --dom: #1d5fbf;
+  --dom-soft: #e9f1fc;
+
+  /* Shadows only on floating layers (modals, sheets, tooltips), never resting cards */
+  --shadow-float: 0 12px 32px rgba(10, 10, 10, 0.14);
+
+  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Bimodal tight radius pair (8px cards, 6px controls) */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+
+  --sidebar-width: 240px;
+  --gap: 16px;
+  --text-scale: 1;
+}
+
+:root[data-theme='dark'] {
+  /* True Neutral Dark (#000 ground, #111 surface, #1c1c1c raised — zero navy/slate) */
+  --bg: #000000;
+  --bg-subtle: #181818;
+  --surface: #111111;
+  --surface-elevated: #171717;
+  --surface-tint: #161616;
+  --active-nav: #1f1f1f;
+
+  --ink: #ffffff;
+  --ink-secondary: #b4b4b4;
+  --ink-muted: #949494;
+  --border: #262626;
+  --border-strong: #3d3d3d;
+  --rule: #1c1c1c;
+
+  --primary: #ffffff;
+  --primary-ink: #0a0a0a;
+  --brand: #5b9bff;
+  --brand-soft: rgba(91, 155, 255, 0.14);
+  --brand-ink: #8ab8ff;
+
+  --on-accent: #0a0a0a;
+  --on-danger: #0a0a0a;
+
+  --danger: #e5566f;
+  --danger-soft: #2c1a20;
+  --danger-border: #5a2b36;
+  --danger-ink: #f58b9d;
+
+  --success: #3fc07a;
+  --success-soft: #172a1d;
+  --success-border: #285237;
+  --success-ink: #6ee09f;
+
+  --warn: #f0b429;
+  --warn-soft: #29200d;
+  --warn-border: #574115;
+
+  --info: #5b9bff;
+  --info-soft: rgba(91, 155, 255, 0.14);
+  --info-border: rgba(91, 155, 255, 0.35);
+
+  --dom: #5b9bff;
+  --dom-soft: rgba(91, 155, 255, 0.14);
+
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.65);
+}
+
+:root[data-font-scale='compact'] {
+  --text-scale: 0.93;
+}
+:root[data-font-scale='standard'] {
+  --text-scale: 1;
+}
+:root[data-font-scale='large'] {
+  --text-scale: 1.08;
+}
+
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
