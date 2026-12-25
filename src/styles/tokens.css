@@ -1,133 +1,131 @@
+/*
+ * Study system
+ *   Ink and highlighter yellow carry the interface. Yellow marks the one thing to do next.
+ *   Each domain owns a hue, used only for that domain's content and progress.
+ *   Green and red are reserved for right and wrong answers.
+ */
 :root {
-  /* Achromatic Ledger — Light (Blue-grey ledger ground #f2f4f7, white flat 8px surfaces, cobalt #1d5fbf data hue) */
-  --bg: #f2f4f7;
-  --bg-subtle: #e7ebf0;
+  --bg: #f3f6fc;
+  --bg-subtle: #e6ebf5;
   --surface: #ffffff;
-  --surface-elevated: #ffffff;
-  --surface-tint: #f8f9fb;
-  --active-nav: #e4e8ee;
+  --surface-tint: #f7f9fd;
+  --track: #dfe6f3;
+  --segment: #ffffff;
 
-  --ink: #0a0a0a;
-  --ink-secondary: #4a5058;
-  --ink-muted: #5d646e;
-  --border: #dfe3ea;
-  --border-strong: #c8cfd9;
-  --rule: #edf0f4;
+  --ink: #17223f;
+  --ink-secondary: #46516b;
+  --ink-muted: #596480;
+  --border: #dbe2ef;
+  --border-strong: #b9c4d9;
 
-  /* Primary chrome action is near-black; data hue is cobalt #1d5fbf */
-  --primary: #141414;
-  --primary-ink: #ffffff;
-  --brand: #1d5fbf;
-  --brand-soft: #e9f1fc;
-  --brand-ink: #164b99;
+  /* Highlighter: primary action, memory hooks, saved items */
+  --go: #ffcb3d;
+  --go-hover: #ffd563;
+  --go-edge: #d99a00;
+  --go-ink: #17223f;
+  --mark-stroke: #ffcb3d;
+  --marker: #ffe494;
 
+  --brand: #33488a;
+  --brand-soft: #e7ecfa;
+
+  --danger: #c22a35;
+  --danger-soft: #fdecec;
+  --danger-border: #f0b9bc;
+  --danger-ink: #951c26;
+
+  --success: #1f7a3d;
+  --success-soft: #e4f6e8;
+  --success-border: #a5d9b2;
+  --success-ink: #17602f;
+
+  --warn: #8a5300;
+  --warn-soft: #fff6da;
+  --warn-border: #f0d48a;
+
+  --info: var(--brand);
+  --info-soft: var(--brand-soft);
+
+  /* Text on top of solid status and domain fills */
   --on-accent: #ffffff;
   --on-danger: #ffffff;
 
-  /* Semantic status (used strictly for pass/fail, traps, warnings) */
-  --danger: #c4242a;
-  --danger-soft: #ffedea;
-  --danger-border: #f5c2c4;
-  --danger-ink: #831c1e;
+  /* Domain hue. --dom-solid always carries white text. */
+  --dom: var(--brand);
+  --dom-solid: #33488a;
+  --dom-soft: var(--brand-soft);
 
-  --success: #247b50;
-  --success-soft: #dcfae5;
-  --success-border: #a7e4be;
-  --success-ink: #04250e;
+  --shadow-float: 0 18px 48px rgba(23, 34, 63, 0.22);
 
-  --warn: #92400e;
-  --warn-soft: #fffbeb;
-  --warn-border: #fde68a;
+  --font-display: 'Lexend', system-ui, sans-serif;
+  --font-body: 'Source Sans 3', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --info: #1d5fbf;
-  --info-soft: #e9f1fc;
-  --info-border: #bfd6f6;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
 
-  /* Unified single data hue across all 6 domains (no rainbow chrome) */
-  --dom: #1d5fbf;
-  --dom-soft: #e9f1fc;
-
-  /* Shadows only on floating layers (modals, sheets, tooltips), never resting cards */
-  --shadow-float: 0 12px 32px rgba(10, 10, 10, 0.14);
-
-  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
-
-  /* Bimodal tight radius pair (8px cards, 6px controls) */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
-
-  --sidebar-width: 240px;
-  --gap: 16px;
+  --sidebar-width: 272px;
+  --ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   --text-scale: 1;
 }
+
+.domain-d1 { --dom: #1d5fd1; --dom-solid: #1d5fd1; --dom-soft: #e5eefd; }
+.domain-d2 { --dom: #7b3fc0; --dom-solid: #7b3fc0; --dom-soft: #f2e9fc; }
+.domain-d3 { --dom: #08756f; --dom-solid: #08756f; --dom-soft: #dcf4f1; }
+.domain-d4 { --dom: #b04a08; --dom-solid: #b04a08; --dom-soft: #fdecdf; }
+.domain-d5 { --dom: #b22468; --dom-solid: #b22468; --dom-soft: #fce7f0; }
+.domain-ai { --dom: #4a5878; --dom-solid: #4a5878; --dom-soft: #e8ecf4; }
 
 :root[data-theme='dark'] {
-  /* True Neutral Dark (#000 ground, #111 surface, #1c1c1c raised — zero navy/slate) */
-  --bg: #000000;
-  --bg-subtle: #181818;
-  --surface: #111111;
-  --surface-elevated: #171717;
-  --surface-tint: #161616;
-  --active-nav: #1f1f1f;
+  --bg: #0e1424;
+  --bg-subtle: #212b45;
+  --surface: #182036;
+  --surface-tint: #1d2741;
+  --track: #35415f;
+  --segment: #3d4a6e;
 
-  --ink: #ffffff;
-  --ink-secondary: #b4b4b4;
-  --ink-muted: #949494;
-  --border: #262626;
-  --border-strong: #3d3d3d;
-  --rule: #1c1c1c;
+  --ink: #eef2fb;
+  --ink-secondary: #bdc7de;
+  --ink-muted: #9aa6c1;
+  --border: #2b3653;
+  --border-strong: #46547a;
 
-  --primary: #ffffff;
-  --primary-ink: #0a0a0a;
-  --brand: #5b9bff;
-  --brand-soft: rgba(91, 155, 255, 0.14);
-  --brand-ink: #8ab8ff;
+  --go-edge: #b57f00;
+  --mark-stroke: #17223f;
+  --marker: rgba(255, 203, 61, 0.3);
 
-  --on-accent: #0a0a0a;
-  --on-danger: #0a0a0a;
+  --brand: #a3b7f5;
+  --brand-soft: #26335a;
 
-  --danger: #e5566f;
-  --danger-soft: #2c1a20;
-  --danger-border: #5a2b36;
-  --danger-ink: #f58b9d;
+  --danger: #ff8a90;
+  --danger-soft: #3a1f2a;
+  --danger-border: #6e3341;
+  --danger-ink: #ffa9ad;
 
-  --success: #3fc07a;
-  --success-soft: #172a1d;
-  --success-border: #285237;
-  --success-ink: #6ee09f;
+  --success: #6fd38c;
+  --success-soft: #17352b;
+  --success-border: #2f6448;
+  --success-ink: #8fe0a6;
 
-  --warn: #f0b429;
-  --warn-soft: #29200d;
-  --warn-border: #574115;
+  --warn: #ffd166;
+  --warn-soft: #362c19;
+  --warn-border: #6a5423;
 
-  --info: #5b9bff;
-  --info-soft: rgba(91, 155, 255, 0.14);
-  --info-border: rgba(91, 155, 255, 0.35);
+  --on-accent: #0e1424;
+  --on-danger: #0e1424;
 
-  --dom: #5b9bff;
-  --dom-soft: rgba(91, 155, 255, 0.14);
+  --dom-solid: #3b509a;
 
-  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --shadow-float: 0 20px 56px rgba(0, 0, 0, 0.6);
 }
 
-:root[data-font-scale='compact'] {
-  --text-scale: 0.93;
-}
-:root[data-font-scale='standard'] {
-  --text-scale: 1;
-}
-:root[data-font-scale='large'] {
-  --text-scale: 1.08;
-}
+:root[data-theme='dark'] .domain-d1 { --dom: #86b0ff; --dom-solid: #2459b8; --dom-soft: #1d3158; }
+:root[data-theme='dark'] .domain-d2 { --dom: #cba6fa; --dom-solid: #6e3bab; --dom-soft: #35265a; }
+:root[data-theme='dark'] .domain-d3 { --dom: #5fd3c8; --dom-solid: #0d6d68; --dom-soft: #143a42; }
+:root[data-theme='dark'] .domain-d4 { --dom: #ffb07a; --dom-solid: #a04a12; --dom-soft: #402a22; }
+:root[data-theme='dark'] .domain-d5 { --dom: #ff9cc4; --dom-solid: #a12760; --dom-soft: #42223b; }
+:root[data-theme='dark'] .domain-ai { --dom: #b7c3de; --dom-solid: #4a5878; --dom-soft: #2a3551; }
 
-:root[data-reduced-motion='true'] *,
-:root[data-reduced-motion='true'] *::before,
-:root[data-reduced-motion='true'] *::after {
-  animation-duration: 0.01ms !important;
-  transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
-}
+:root[data-font-scale='compact'] { --text-scale: 0.93; }
+:root[data-font-scale='large'] { --text-scale: 1.12; }
