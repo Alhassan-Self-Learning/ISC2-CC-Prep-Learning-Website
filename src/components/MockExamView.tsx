@@ -1,24 +1,23 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  Flag,
-  Play,
-  RotateCcw,
-  Trash2,
-  X,
-  XCircle,
-} from 'lucide-react';
+import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { ArrowLeft, ArrowRight, Clock, Flag, Play, RotateCcw } from 'lucide-react';
 import { ALL_PRACTICE_QUESTIONS, DOMAINS, DOMAIN_MAP, findRelatedReelIndex } from '../data';
+import {
+  Dialog,
+  DialogHeader,
+  FocusHeader,
+  McqOptions,
+  PageHeader,
+  ProgressBar,
+  ProgressRing,
+  QuestionNav,
+  QuestionReview,
+} from './ui';
 import type { DomainId, MockExamAttempt, PracticeQuestion } from '../types';
 
 interface MockExamViewProps {
   pastAttempts: MockExamAttempt[];
+  /** Tells the app shell to hide the navigation while the clock is running */
+  onRunningChange: (running: boolean) => void;
   onExit: () => void;
   onJumpToReel: (domainId: DomainId, reelIndex: number) => void;
   onComplete: (attempt: MockExamAttempt, missedIds: string[], correctIds: string[]) => void;
@@ -33,6 +32,12 @@ interface SavedMockSession {
   secondsLeft: number;
   startSeconds: number;
 }
+
+const EXAM_OPTIONS = [
+  { size: 25, time: '30 minutes', desc: 'A quick check across every domain.', recommended: false },
+  { size: 50, time: '60 minutes', desc: 'The best benchmark while you study.', recommended: true },
+  { size: 90, time: '2 hours', desc: 'The whole question bank at exam pace.', recommended: false },
+] as const;
 
 const MOCK_DRAFT_KEY = 'isc2_cc_active_mock_v1';
 
@@ -92,7 +97,7 @@ function buildStratifiedExam(count: 25 | 50 | 90): PracticeQuestion[] {
   });
 
   const remainingPool = shuffle(
-    DOMAINS.flatMap((d) => d.practiceQuestions).filter((q) => !usedIds.has(q.id))
+    DOMAINS.flatMap((d) => d.practiceQuestions).filter((q) => !usedIds.has(q.id)),
   );
   while (selected.length < count && remainingPool.length > 0) {
     selected.push(remainingPool.pop()!);
@@ -108,6 +113,7 @@ function formatTime(seconds: number): string {
 
 export const MockExamView: React.FC<MockExamViewProps> = ({
   pastAttempts,
+  onRunningChange,
   onExit,
   onJumpToReel,
   onComplete,
@@ -123,6 +129,12 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   const [startSeconds, setStartSeconds] = useState(3600);
   const [lastResult, setLastResult] = useState<MockExamAttempt | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<'exit' | 'submit' | null>(null);
+
+  useLayoutEffect(() => {
+    onRunningChange(stage === 'running');
+    window.scrollTo(0, 0);
+    return () => onRunningChange(false);
+  }, [onRunningChange, stage]);
 
   const startExam = (size: 25 | 50 | 90) => {
     const duration = size === 25 ? 30 * 60 : size === 50 ? 60 * 60 : 120 * 60;
@@ -235,14 +247,6 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
   const unansweredCount = Math.max(questions.length - answeredCount, 0);
   const flaggedCount = Object.values(flagged).filter(Boolean).length;
 
-  const requestExit = useCallback(() => {
-    if (stage === 'running') {
-      setConfirmDialog('exit');
-    } else {
-      onExit();
-    }
-  }, [onExit, stage]);
-
   // Keyboard shortcuts during running exam
   useEffect(() => {
     if (stage !== 'running' || !currentQ) return;
@@ -252,8 +256,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
 
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (confirmDialog) setConfirmDialog(null);
-        else setConfirmDialog('exit');
+        setConfirmDialog('exit');
         return;
       }
 
@@ -273,496 +276,316 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [confirmDialog, currentIdx, currentQ, questions.length, stage]);
 
-  return (
-    <div className="subview-shell">
-      <header className="subview-header">
-        <div className="subview-header-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0 }}>
-            <button className="btn btn-outline btn-sm" onClick={requestExit}>
-              <ArrowLeft size={15} />
-              <span>Hub</span>
-            </button>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.95rem' }}>
-                ISC2 CC Mock Exam Simulator
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                Weighted across all 6 sections · Pass mark 700 / 1000
-              </div>
-            </div>
-          </div>
-
-          {stage === 'running' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
-              <span
-                className="reels-counter"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  whiteSpace: 'nowrap',
-                  color: secondsLeft <= 300 ? 'var(--danger)' : undefined,
-                }}
-              >
-                <Clock size={14} /> {formatTime(secondsLeft)}
+  if (stage === 'running' && currentQ) {
+    const lowTime = secondsLeft <= 300;
+    return (
+      <div className="focus-view">
+        <FocusHeader
+          title="Mock exam"
+          sub={`${answeredCount} of ${questions.length} answered`}
+          onExit={() => setConfirmDialog('exit')}
+          exitLabel="Pause"
+          progress={(answeredCount / questions.length) * 100}
+          progressLabel="Questions answered"
+          actions={
+            <>
+              <span className={`counter ${lowTime ? 'low' : ''}`} role="timer">
+                <Clock size={16} aria-hidden="true" /> {formatTime(secondsLeft)}
               </span>
-              <button className="btn btn-brand btn-sm" onClick={() => setConfirmDialog('submit')}>
-                Submit Exam
+              <button
+                className="btn btn-outline btn-sm hide-mobile"
+                onClick={() => setConfirmDialog('submit')}
+              >
+                Submit
               </button>
+            </>
+          }
+        />
+
+        <div className="focus-body">
+          {lowTime && secondsLeft > 0 && (
+            <div role="alert" className="notice danger">
+              Less than 5 minutes left. {unansweredCount} question
+              {unansweredCount === 1 ? '' : 's'} still unanswered.
             </div>
           )}
-        </div>
-      </header>
 
-      <main className="subview-body">
-        {stage === 'setup' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            {savedDraft && (
-              <div
-                className="quiz-card"
-                style={{
-                  borderColor: 'var(--brand)',
-                  background: 'var(--brand-soft)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '1rem',
-                  flexWrap: 'wrap',
-                  padding: '1.15rem 1.35rem',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>
-                    Paused {savedDraft.examSize}-Question Exam Ready to Resume
-                  </div>
-                  <div style={{ fontSize: '0.83rem', color: 'var(--ink-secondary)', marginTop: '0.2rem' }}>
-                    {Object.keys(savedDraft.answers ?? {}).length}/{savedDraft.questionIds.length} answered ·{' '}
-                    {formatTime(savedDraft.secondsLeft)} remaining
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button className="btn btn-brand btn-sm" onClick={resumeSavedExam}>
-                    <Play size={14} fill="currentColor" /> Resume Exam
-                  </button>
-                  <button
-                    className="btn btn-outline btn-sm"
-                    onClick={() => {
-                      clearMockDraft();
-                      setSavedDraft(null);
-                    }}
-                  >
-                    <Trash2 size={14} /> Discard
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="quiz-card">
-              <h2 className="hero-title" style={{ fontSize: '1.35rem' }}>
-                Choose your exam length
-              </h2>
-              <p className="hero-desc">
-                Timed simulation on the 1000-point ISC2 scale (700+ to pass). Questions are drawn
-                proportionally across Domain 1 (24%), Domain 2 (17%), Domain 3 (20%), Domain 4
-                (21%), Domain 5 (13%), and the AI Chapter (5%).
-              </p>
-
-              <div className="tools-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-                {[
-                  { size: 25 as const, label: 'Quick Sprint', time: '30 minutes', badge: null, desc: 'Fast weighted readiness check across all 6 sections.' },
-                  { size: 50 as const, label: 'Half Exam', time: '60 minutes', badge: 'Recommended', desc: 'Balanced endurance drill for mid-prep benchmarking.' },
-                  { size: 90 as const, label: 'Full Exam Bank', time: '120 minutes', badge: null, desc: 'Every single question across all 6 domains under real 2-hour pacing.' },
-                ].map((opt) => (
-                  <button
-                    key={opt.size}
-                    className="tool-card"
-                    onClick={() => startExam(opt.size)}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
-                        <span className="reel-chip">
-                          {opt.size} Questions · {opt.time}
-                        </span>
-                        {opt.badge && (
-                          <span className="score-pill">{opt.badge}</span>
-                        )}
-                      </div>
-                      <h3 className="tool-title">{opt.label}</h3>
-                      <p className="tool-desc">{opt.desc}</p>
-                    </div>
-                    <div className="tool-footer">
-                      <span>Launch Exam</span>
-                      <Play size={14} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {pastAttempts.length > 0 && (
-              <div className="quiz-card">
-                <h3 className="section-heading" style={{ marginBottom: '0.85rem' }}>
-                  Recent Mock Exam History
-                </h3>
-                <div className="reel-table-wrap" style={{ marginBottom: 0 }}>
-                  <table className="reel-table">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Questions</th>
-                        <th>Correct</th>
-                        <th>Scaled Score</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pastAttempts.map((a) => (
-                        <tr key={a.id}>
-                          <td>{new Date(a.date).toLocaleDateString()}</td>
-                          <td>{a.totalQuestions}</td>
-                          <td>{a.correctCount}/{a.totalQuestions}</td>
-                          <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>{a.scaledScore} / 1000</td>
-                          <td>
-                            <span className={`score-pill ${a.passed ? '' : 'neutral'}`}>
-                              {a.passed ? 'PASS' : 'REVIEW'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {stage === 'running' && currentQ && (
-          <div>
-            {secondsLeft <= 300 && secondsLeft > 0 && (
-              <div
-                role="alert"
-                style={{
-                  marginBottom: '1rem',
-                  padding: '0.65rem 1rem',
-                  borderRadius: '10px',
-                  background: 'var(--danger-soft)',
-                  border: '1px solid var(--danger-border)',
-                  color: 'var(--danger)',
-                  fontSize: '0.85rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                }}
-              >
-                <Clock size={15} />
-                <span>
-                  Less than 5 minutes remaining ({formatTime(secondsLeft)}). {unansweredCount}{' '}
-                  unanswered question{unansweredCount === 1 ? '' : 's'} left.
+          <section className="card question-card">
+            <div className="card-top">
+              <div className="chip-row">
+                <span className="chip chip-dom">
+                  Question {currentIdx + 1} of {questions.length}
                 </span>
+                <span className="chip">{DOMAIN_MAP[currentQ.domainId].shortLabel}</span>
+                <span className="chip">{currentQ.topic}</span>
               </div>
-            )}
+              <button
+                className={`btn btn-sm btn-flag ${flagged[currentQ.id] ? 'on' : ''}`}
+                aria-pressed={Boolean(flagged[currentQ.id])}
+                onClick={() =>
+                  setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))
+                }
+              >
+                <Flag size={15} aria-hidden="true" /> {flagged[currentQ.id] ? 'Flagged' : 'Flag'}
+              </button>
+            </div>
 
-            <div className="quiz-card">
-              <div className="quiz-top-strip quiz-top-stable">
-                <div className="quiz-top-row">
-                  <span className="reel-chip" style={{ whiteSpace: 'nowrap' }}>
-                    Question {currentIdx + 1} of {questions.length}
-                  </span>
-                  <button
-                    className={`btn btn-sm ${flagged[currentQ.id] ? 'btn-brand' : 'btn-outline'}`}
-                    aria-pressed={Boolean(flagged[currentQ.id])}
-                    onClick={() =>
-                      setFlagged((prev) => ({ ...prev, [currentQ.id]: !prev[currentQ.id] }))
-                    }
-                  >
-                    <Flag size={14} /> {flagged[currentQ.id] ? 'Flagged' : 'Flag'}
-                  </button>
-                </div>
-                <div className="quiz-topic-row">
-                  <span className="reel-chip">{DOMAIN_MAP[currentQ.domainId].shortLabel}</span>
-                  <span className="reel-chip">{currentQ.topic}</span>
-                </div>
-              </div>
+            <h2 className="q-stem">{currentQ.question}</h2>
 
-              <h2 className="quiz-stem">{currentQ.question}</h2>
+            <McqOptions
+              choices={currentQ.choices}
+              correctIndex={currentQ.correctIndex}
+              picked={answers[currentQ.id]}
+              graded={false}
+              onPick={(ci) => setAnswers((prev) => ({ ...prev, [currentQ.id]: ci }))}
+            />
 
-              <div className="mcq-options">
-                {currentQ.choices.map((ch, ci) => {
-                  const letter = String.fromCharCode(65 + ci);
-                  const selected = answers[currentQ.id] === ci;
-                  return (
-                    <button
-                      key={ci}
-                      className={`mcq-option ${selected ? 'selected' : ''}`}
-                      onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.id]: ci }))}
-                    >
-                      <span className="mcq-letter">{letter}</span>
-                      <span>{ch}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="quiz-footer">
-                <button
-                  className="btn btn-outline"
-                  disabled={currentIdx === 0}
-                  onClick={() => setCurrentIdx((i) => i - 1)}
-                >
-                  <ArrowLeft size={15} /> Previous
+            <div className="question-footer">
+              <button
+                className="btn btn-outline"
+                disabled={currentIdx === 0}
+                onClick={() => setCurrentIdx((i) => i - 1)}
+              >
+                <ArrowLeft size={17} aria-hidden="true" /> Previous
+              </button>
+              {currentIdx < questions.length - 1 ? (
+                <button className="btn btn-primary" onClick={() => setCurrentIdx((i) => i + 1)}>
+                  Next <ArrowRight size={17} aria-hidden="true" />
                 </button>
-                {currentIdx < questions.length - 1 ? (
-                  <button className="btn btn-primary" onClick={() => setCurrentIdx((i) => i + 1)}>
-                    Next <ArrowRight size={15} />
-                  </button>
-                ) : (
-                  <button className="btn btn-brand" onClick={() => setConfirmDialog('submit')}>
-                    Finish & Grade Exam
-                  </button>
-                )}
-              </div>
-
-              <div className="quiz-nav-grid">
-                {questions.map((item, idx) => {
-                  let cls = 'q-dot';
-                  if (idx === currentIdx) cls += ' current';
-                  else if (answers[item.id] !== undefined) cls += ' answered';
-                  if (flagged[item.id]) cls += ' flagged';
-                  return (
-                    <button key={item.id} className={cls} onClick={() => setCurrentIdx(idx)}>
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {stage === 'results' && lastResult && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div className="result-banner">
-              <div>
-                <div className="score-big">
-                  {lastResult.scaledScore}{' '}
-                  <span style={{ fontSize: '1.15rem', color: 'var(--ink-muted)' }}>/ 1000</span>
-                </div>
-                <p style={{ margin: '0.4rem 0 0', color: 'var(--ink-secondary)', fontSize: '0.875rem' }}>
-                  <span
-                    className={`score-pill ${lastResult.passed ? '' : 'neutral'}`}
-                    style={{ marginRight: '8px' }}
-                  >
-                    {lastResult.passed ? 'Passed (≥ 700)' : 'Below 700 pass mark'}
-                  </span>
-                  {lastResult.correctCount} of {lastResult.totalQuestions} correct · Elapsed{' '}
-                  {formatTime(lastResult.durationSec)}
-                </p>
-              </div>
-              <div className="hero-cta-row">
-                <button className="btn btn-brand" onClick={() => setStage('setup')}>
-                  <RotateCcw size={15} /> New Mock Exam
-                </button>
-                <button className="btn btn-outline" onClick={onExit}>
-                  <ArrowLeft size={15} /> Back to Hub
-                </button>
-              </div>
-            </div>
-
-            {/* Domain Breakdown */}
-            <div className="quiz-card">
-              <h3 className="section-heading" style={{ marginBottom: '0.9rem' }}>
-                Performance by Domain
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                {DOMAINS.map((d) => {
-                  const qs = questions.filter((q) => q.domainId === d.id);
-                  if (qs.length === 0) return null;
-                  const right = qs.filter((q) => answers[q.id] === q.correctIndex).length;
-                  const p = Math.round((right / qs.length) * 100);
-                  return (
-                    <div key={d.id} className={`domain-${d.id}`}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: '0.85rem',
-                          marginBottom: '0.25rem',
-                        }}
-                      >
-                        <strong>
-                          {d.shortLabel}: {d.title}
-                        </strong>
-                        <span style={{ fontFamily: 'var(--font-mono)' }}>
-                          {right}/{qs.length} ({p}%)
-                        </span>
-                      </div>
-                      <div className="progress-track">
-                        <div className="progress-fill" style={{ width: `${p}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Missed Questions Review */}
-            <div className="pdf-q-list">
-              {questions.map((item, idx) => {
-                const userChoice = answers[item.id];
-                const isRight = userChoice === item.correctIndex;
-                return (
-                  <div key={item.id} className="quiz-card" style={{ padding: '1.15rem 1.3rem' }}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '0.5rem',
-                      }}
-                    >
-                      <span className="reel-chip">
-                        Q{idx + 1} · {DOMAIN_MAP[item.domainId].shortLabel} · {item.topic}
-                      </span>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '0.5rem',
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        {!isRight && (
-                          <button
-                            className="btn btn-ghost btn-sm"
-                            onClick={() =>
-                              onJumpToReel(
-                                item.domainId,
-                                findRelatedReelIndex(item.domainId, item.topic)
-                              )
-                            }
-                          >
-                            Review Reel <ExternalLink size={12} />
-                          </button>
-                        )}
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.3rem',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                            color: isRight ? 'var(--success)' : 'var(--danger)',
-                          }}
-                        >
-                          {isRight ? <CheckCircle2 size={15} /> : <XCircle size={15} />}
-                          {isRight ? 'Correct' : 'Missed'}
-                        </span>
-                      </span>
-                    </div>
-                    <p className="pdf-q-stem">{item.question}</p>
-                    <div className="mcq-options">
-                      {item.choices.map((ch, ci) => {
-                        const isRightChoice = ci === item.correctIndex;
-                        const isWrongChoice = ci === userChoice && ci !== item.correctIndex;
-                        let cls = 'mcq-option';
-                        if (isRightChoice) cls += ' correct';
-                        else if (isWrongChoice) cls += ' wrong';
-                        return (
-                          <div key={ci} className={cls} style={{ cursor: 'default' }}>
-                            <span className="mcq-letter">{String.fromCharCode(65 + ci)}</span>
-                            <span className="mcq-text">{ch}</span>
-                            {isRightChoice && (
-                              <span className="mcq-status correct">
-                                <Check size={14} /> Correct
-                              </span>
-                            )}
-                            {isWrongChoice && (
-                              <span className="mcq-status wrong">
-                                <X size={14} /> Your choice
-                              </span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* Exit & Submit Confirmation Modal */}
-      {confirmDialog && stage === 'running' && (
-        <div className="modal-backdrop" onClick={() => setConfirmDialog(null)}>
-          <div
-            className="modal-panel"
-            style={{ maxWidth: '470px' }}
-            role="dialog"
-            aria-modal="true"
-            aria-label={confirmDialog === 'exit' ? 'Pause or Leave Mock Exam' : 'Submit Mock Exam'}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <h3 className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <AlertTriangle size={17} style={{ color: 'var(--warn)' }} />
-                {confirmDialog === 'exit' ? 'Pause & Leave Mock Exam?' : 'Submit Mock Exam for Grading?'}
-              </h3>
-            </div>
-            <div className="modal-body">
-              {confirmDialog === 'exit' ? (
-                <>
-                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
-                    <strong>{answeredCount}/{questions.length}</strong> answered with{' '}
-                    <strong>{formatTime(secondsLeft)}</strong> left. You can pause and resume later
-                    from the Mock Exam screen, or discard this attempt.
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <button className="btn btn-outline btn-sm" onClick={() => setConfirmDialog(null)}>
-                      Continue Exam
-                    </button>
-                    <button
-                      className="btn btn-danger btn-sm"
-                      onClick={() => {
-                        clearMockDraft();
-                        onExit();
-                      }}
-                    >
-                      End & Discard
-                    </button>
-                    <button className="btn btn-brand btn-sm" onClick={onExit}>
-                      Save & Pause to Hub
-                    </button>
-                  </div>
-                </>
               ) : (
-                <>
-                  <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
-                    Answered: <strong>{answeredCount}/{questions.length}</strong>
-                    {unansweredCount > 0 && (
-                      <> · Unanswered: <strong style={{ color: 'var(--danger)' }}>{unansweredCount}</strong></>
-                    )}
-                    {flaggedCount > 0 && (
-                      <> · Flagged: <strong style={{ color: 'var(--warn)' }}>{flaggedCount}</strong></>
-                    )}
-                    . Once submitted, your score is recorded on the 1000-point ISC2 scale.
-                  </p>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    <button className="btn btn-outline btn-sm" onClick={() => setConfirmDialog(null)}>
-                      Keep Working
-                    </button>
-                    <button className="btn btn-brand btn-sm" onClick={finishExam}>
-                      Submit & Grade Now
-                    </button>
-                  </div>
-                </>
+                <button className="btn btn-primary" onClick={() => setConfirmDialog('submit')}>
+                  Finish and grade
+                </button>
               )}
             </div>
+          </section>
+
+          <QuestionNav
+            currentIdx={currentIdx}
+            onGo={setCurrentIdx}
+            items={questions.map((item) => ({
+              id: item.id,
+              flagged: Boolean(flagged[item.id]),
+              state: answers[item.id] === undefined ? 'open' : 'answered',
+            }))}
+          />
+          <button
+            className="btn btn-outline show-mobile"
+            onClick={() => setConfirmDialog('submit')}
+          >
+            Submit exam
+          </button>
+        </div>
+
+        {confirmDialog === 'exit' && (
+          <Dialog label="Pause this exam?" maxWidth={540} onClose={() => setConfirmDialog(null)}>
+            <DialogHeader title="Pause this exam?" />
+            <div className="modal-body">
+              <p>
+                You have answered {answeredCount} of {questions.length} with{' '}
+                {formatTime(secondsLeft)} left. Pausing stops the clock, and you can resume from the
+                Mock exam page.
+              </p>
+              <div className="btn-row end">
+                <button className="btn btn-outline" onClick={() => setConfirmDialog(null)}>
+                  Keep going
+                </button>
+                <button
+                  className="btn btn-danger"
+                  onClick={() => {
+                    clearMockDraft();
+                    onExit();
+                  }}
+                >
+                  End and discard
+                </button>
+                <button className="btn btn-primary" onClick={onExit}>
+                  Pause and exit
+                </button>
+              </div>
+            </div>
+          </Dialog>
+        )}
+
+        {confirmDialog === 'submit' && (
+          <Dialog
+            label="Submit exam for grading?"
+            maxWidth={540}
+            onClose={() => setConfirmDialog(null)}
+          >
+            <DialogHeader title="Submit exam for grading?" />
+            <div className="modal-body">
+              <p>
+                {answeredCount} of {questions.length} answered
+                {unansweredCount > 0 && `, ${unansweredCount} unanswered`}
+                {flaggedCount > 0 && `, ${flaggedCount} flagged`}. Unanswered questions are marked
+                incorrect, and your score is recorded.
+              </p>
+              <div className="btn-row end">
+                <button className="btn btn-outline" onClick={() => setConfirmDialog(null)}>
+                  Keep going
+                </button>
+                <button className="btn btn-primary" onClick={finishExam}>
+                  Submit and grade
+                </button>
+              </div>
+            </div>
+          </Dialog>
+        )}
+      </div>
+    );
+  }
+
+  if (stage === 'results' && lastResult) {
+    return (
+      <div className="page narrow">
+        <PageHeader title="Mock exam result" />
+        <section className={`card result-card ${lastResult.passed ? 'passed' : ''}`}>
+          <ProgressRing value={lastResult.scaledScore / 10} size={148} stroke={14}>
+            <strong>{lastResult.scaledScore}</strong>
+            <span>of 1000</span>
+          </ProgressRing>
+          <div>
+            <h2 className="result-title">
+              {lastResult.passed ? 'You passed' : 'Below the 700 pass mark'}
+            </h2>
+            <p className="result-text">
+              {lastResult.correctCount} of {lastResult.totalQuestions} correct in{' '}
+              {formatTime(lastResult.durationSec)}.
+            </p>
+            <div className="btn-row">
+              <button className="btn btn-primary" onClick={() => setStage('setup')}>
+                <RotateCcw size={17} aria-hidden="true" /> New mock exam
+              </button>
+              <button className="btn btn-outline" onClick={onExit}>
+                Back to learning path
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <h2 className="card-title">Score by domain</h2>
+          <ul className="domain-scores">
+            {DOMAINS.map((d) => {
+              const qs = questions.filter((item) => item.domainId === d.id);
+              if (qs.length === 0) return null;
+              const right = qs.filter((item) => answers[item.id] === item.correctIndex).length;
+              const p = Math.round((right / qs.length) * 100);
+              return (
+                <li key={d.id} className={`domain-${d.id}`}>
+                  <span>
+                    {d.shortLabel}: {d.title}
+                  </span>
+                  <span className="num">
+                    {right} of {qs.length} ({p}%)
+                  </span>
+                  <ProgressBar value={p} label={`${d.shortLabel} score`} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        <QuestionReview
+          questions={questions}
+          answers={answers}
+          showDomain
+          onReviewReel={(item) =>
+            onJumpToReel(item.domainId, findRelatedReelIndex(item.domainId, item.topic))
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page narrow">
+      <PageHeader
+        title="Mock exam"
+        sub="Timed practice on the 1000-point ISC2 scale. You need 700 to pass."
+      />
+
+      {savedDraft && (
+        <div className="notice">
+          <span>
+            <strong>You have a paused {savedDraft.examSize}-question exam.</strong>{' '}
+            {Object.keys(savedDraft.answers ?? {}).length} of {savedDraft.questionIds.length}{' '}
+            answered, {formatTime(savedDraft.secondsLeft)} left.
+          </span>
+          <div className="btn-row">
+            <button className="btn btn-primary btn-sm" onClick={resumeSavedExam}>
+              <Play size={15} fill="currentColor" aria-hidden="true" /> Resume
+            </button>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                clearMockDraft();
+                setSavedDraft(null);
+              }}
+            >
+              Discard
+            </button>
           </div>
         </div>
+      )}
+
+      <section>
+        <h2 className="section-heading">Choose a length</h2>
+        <div className="exam-options">
+          {EXAM_OPTIONS.map((opt) => (
+            <button
+              key={opt.size}
+              className={`card exam-option ${opt.recommended ? 'recommended' : ''}`}
+              onClick={() => startExam(opt.size)}
+            >
+              <span className="exam-size">{opt.size}</span>
+              <span className="exam-unit">questions, {opt.time}</span>
+              <span className="exam-desc">{opt.desc}</span>
+              <span className={`btn ${opt.recommended ? 'btn-primary' : 'btn-outline'}`}>
+                Start exam
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="fine-print">
+          The 25 and 50-question exams follow these weights: Domain 1 (24%), Domain 2 (17%), Domain
+          3 (20%), Domain 4 (21%), Domain 5 (13%) and the AI Chapter (5%).
+        </p>
+      </section>
+
+      {pastAttempts.length > 0 && (
+        <section className="card">
+          <h2 className="card-title">Past attempts</h2>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Score</th>
+                  <th>Correct</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pastAttempts.map((a) => (
+                  <tr key={a.id}>
+                    <td>{new Date(a.date).toLocaleDateString()}</td>
+                    <td className="num">{a.scaledScore}</td>
+                    <td className="num">
+                      {a.correctCount} of {a.totalQuestions}
+                    </td>
+                    <td>
+                      <span className={`chip ${a.passed ? 'chip-success' : ''}`}>
+                        {a.passed ? 'Passed' : 'Below 700'}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </div>
   );

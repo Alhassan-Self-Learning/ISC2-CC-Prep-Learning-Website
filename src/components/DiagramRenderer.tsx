@@ -457,10 +457,10 @@ export const DiagramRenderer: React.FC<DiagramProps> = ({ id }) => {
           <text x="280" y="95" textAnchor="middle" fill="var(--ink-muted)" fontSize="10" fontWeight="700">NIST SP 800-88 SANITIZATION DECISION FLOW</text>
 
           {[
-            { x: 18, t: 'Reuse Media?', s: 'No → Destroy immediately', c: 'var(--bg-subtle)', b: 'var(--border-strong)' },
-            { x: 158, t: 'Low / Internal', s: 'Clear (overwrite/reset)', c: 'var(--success-soft)', b: 'var(--success)' },
-            { x: 298, t: 'Moderate / Leaving Org', s: 'Purge (incl. crypto erase)', c: 'var(--warn-soft)', b: 'var(--warn)' },
-            { x: 438, t: 'High + Leaving Org', s: 'Destroy (shred/melt)', c: 'var(--danger-soft)', b: 'var(--danger)' },
+            { x: 14, t: 'Reuse Media?', s: 'No → Destroy immediately', c: 'var(--bg-subtle)', b: 'var(--border-strong)' },
+            { x: 150, t: 'Low / Internal', s: 'Clear (overwrite/reset)', c: 'var(--success-soft)', b: 'var(--success)' },
+            { x: 286, t: 'Moderate / Leaving Org', s: 'Purge (incl. crypto erase)', c: 'var(--warn-soft)', b: 'var(--warn)' },
+            { x: 422, t: 'High + Leaving Org', s: 'Destroy (shred/melt)', c: 'var(--danger-soft)', b: 'var(--danger)' },
           ].map((box) => (
             <g key={box.t}>
               <rect x={box.x} y="108" width="124" height="58" rx="8" fill={box.c} stroke={box.b} />

@@ -19,12 +19,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   dailyGoalReels: 15,
 };
 
-export function todayISO(): string {
-  const d = new Date();
+export function toLocalISO(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+export function todayISO(): string {
+  return toLocalISO(new Date());
 }
 
 export const DEFAULT_PROGRESS: StudyProgress = {
@@ -117,7 +120,7 @@ export function useStudyStore() {
       root.setAttribute('data-theme', resolved);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', resolved === 'dark' ? '#000000' : '#f2f4f7');
+        meta.setAttribute('content', resolved === 'dark' ? '#0e1424' : '#f3f6fc');
       }
     };
 

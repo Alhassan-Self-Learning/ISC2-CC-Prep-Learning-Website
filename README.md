@@ -16,7 +16,21 @@ Built with **React 19**, **TypeScript**, **Vite 6**, and **Lucide React**. No ba
 - **Flashcards (49 cards)** — Domain-filterable active-recall deck with mastery tracking.
 - **Exam Cram & Cheat Sheets** — Quick-reference hub collecting exam traps & memory hooks, *Things to Know Cold*, Ports / OSI / IPv4 / Cryptography cheat sheets, and a Frameworks & Models comparison matrix.
 - **Saved & Weak Spots** — Dedicated review queue for bookmarked reels and previously missed practice or mock questions.
-- **Readiness Dashboard & Controls** — Weighted exam readiness score, daily study goal and streak tracking, global search (`Ctrl/Cmd + K`), Light / Dark / System themes, adjustable font scale, reduced-motion support, and JSON progress export/import.
+- **Learning Path & Controls** — A "continue learning" panel, a six-stage learning path, weighted exam readiness, daily goal with a seven-day streak view, global search (`Ctrl/Cmd + K`), Light / Dark / System themes, adjustable font scale, reduced-motion support, and JSON progress export/import.
+
+---
+
+## Design System
+
+The interface follows a study-focused system defined in `src/styles/tokens.css`:
+
+- **Ink and highlighter yellow** carry the interface. Yellow marks the next action, memory hooks and saved items.
+- **One hue per domain** colours that domain's reels, diagrams, quizzes and progress. Set it with a `domain-d1` … `domain-ai` class.
+- **Green and red** are reserved for right and wrong answers, always paired with an icon and a label.
+- **Lexend** for headings and **Source Sans 3** for reading text.
+- Text colours meet WCAG AA contrast (4.5:1) in light and dark themes, and motion respects the system's reduced-motion setting.
+
+Every view has its own URL (for example `#/learn/d1/7` or `#/practice/d3`), so browser Back, refresh and bookmarks work.
 
 ---
 
@@ -59,9 +73,14 @@ npm run dev        # Start local dev server (http://localhost:5173)
 ├── index.html                     # App entry HTML & font imports
 ├── vite.config.ts                 # Vite configuration (relative base path for static hosting)
 └── src/
-    ├── App.tsx                    # Hub dashboard, readiness metrics & view router
+    ├── App.tsx                    # App shell, view switching & global dialogs
     ├── types.ts                   # Shared TypeScript interfaces for content and progress
+    ├── hooks/
+    │   └── useHashView.ts         # Keeps the current view in the URL
     ├── components/
+    │   ├── HubView.tsx            # Continue panel, daily goal, readiness & learning path
+    │   ├── Navigation.tsx         # Desktop sidebar & mobile bottom tabs
+    │   ├── ui.tsx                 # Shared dialog, progress, question & filter components
     │   ├── ReelsViewer.tsx        # Vertical/keyboard-driven study reels experience
     │   ├── DiagramRenderer.tsx    # 18 custom inline SVG technical diagrams
     │   ├── PracticeQuizView.tsx   # Per-domain MCQ practice quizzes
