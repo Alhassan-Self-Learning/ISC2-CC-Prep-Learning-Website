@@ -1,9 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Moon, Search, Settings, Sun } from 'lucide-react';
 import { DOMAIN_MAP } from './data';
 import { useHashView, viewToHash } from './hooks/useHashView';
 import { useStudyStore } from './store/useStudyStore';
-import { BottomTabs, ProductMark, Sidebar } from './components/Navigation';
+import { BottomTabs, TopBar } from './components/Navigation';
 import { HubView } from './components/HubView';
 import { ReelsViewer } from './components/ReelsViewer';
 import { PracticeQuizView } from './components/PracticeQuizView';
@@ -190,48 +189,15 @@ export const App: React.FC = () => {
       )}
 
       {!focusMode && (
-        <Sidebar
+        <TopBar
           view={view}
-          progress={store.progress}
+          missedCount={store.progress.missedQuestionIds.length}
           isDark={isDarkTheme}
           onNavigate={setView}
-          onOpenReel={openReel}
           onSearch={() => setSearchOpen(true)}
           onToggleTheme={toggleTheme}
           onSettings={() => setSettingsOpen(true)}
         />
-      )}
-
-      {!focusMode && (
-        <header className="mobile-topbar">
-          <button className="brand" onClick={goHub}>
-            <ProductMark />
-            <span className="brand-name">CC Field Guide</span>
-          </button>
-          <div className="mobile-topbar-actions">
-            <button className="icon-btn" onClick={() => setSearchOpen(true)} aria-label="Search">
-              <Search size={20} aria-hidden="true" />
-            </button>
-            <button
-              className="icon-btn"
-              onClick={toggleTheme}
-              aria-label={isDarkTheme ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {isDarkTheme ? (
-                <Sun size={20} aria-hidden="true" />
-              ) : (
-                <Moon size={20} aria-hidden="true" />
-              )}
-            </button>
-            <button
-              className="icon-btn"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Settings"
-            >
-              <Settings size={20} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
       )}
 
       <main className="app-canvas" id="main" ref={mainRef} tabIndex={-1}>

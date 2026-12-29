@@ -1,27 +1,18 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  BookOpen,
   Check,
-  CheckCircle2,
-  Circle,
   ChevronDown,
   ChevronUp,
-  Compass,
-  Eye,
-  EyeOff,
-  Lightbulb,
   List,
-  Maximize2,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import { DiagramRenderer } from './DiagramRenderer';
-import { Dialog, DialogHeader, McqOptions, ProgressBar } from './ui';
-import type { AppSettings, DomainSection, ReelCallout, ReelItem } from '../types';
+import { ReelBody } from './ReelBody';
+import { Dialog, DialogHeader, SegmentStrip } from './ui';
+import type { AppSettings, DomainSection, ReelItem } from '../types';
 
 interface ReelsViewerProps {
   domain: DomainSection;
@@ -36,41 +27,6 @@ interface ReelsViewerProps {
   onExit: () => void;
   onStartPractice: () => void;
 }
-
-const KIND_LABELS: Record<ReelItem['kind'], string> = {
-  cover: 'Overview',
-  concept: 'Core concept',
-  table: 'Reference table',
-  diagram: 'Diagram',
-  callout: 'Exam focus',
-  recap: 'Exam essentials',
-  'pdf-check': 'Quick check',
-  'quick-review': 'Know it cold',
-  'self-check': 'Self-check',
-};
-
-const CalloutCard: React.FC<{ callout: ReelCallout }> = ({ callout }) => {
-  const Icon =
-    callout.variant === 'trap'
-      ? AlertTriangle
-      : callout.variant === 'memory'
-        ? Sparkles
-        : callout.variant === 'scenario'
-          ? Compass
-          : callout.variant === 'tip'
-            ? Lightbulb
-            : BookOpen;
-
-  return (
-    <div className={`callout-box ${callout.variant}`}>
-      <div className="callout-title">
-        <Icon size={18} aria-hidden="true" />
-        <span>{callout.title}</span>
-      </div>
-      <p className="callout-body">{callout.body}</p>
-    </div>
-  );
-};
 
 const ScrollableCardBody: React.FC<{ label: string; children: React.ReactNode }> = ({
   label,
@@ -139,12 +95,7 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
   const [activeIndex, setActiveIndex] = useState(safeInitial);
   const [tocOpenDesktop, setTocOpenDesktop] = useState(true);
   const [tocOpenMobile, setTocOpenMobile] = useState(false);
-  const [zoomDiagram, setZoomDiagram] = useState<{ id: string; caption?: string } | null>(null);
-
-  // Interactive states for inline PDF questions (questionId -> selected index)
-  const [pdfAnswers, setPdfAnswers] = useState<Record<string, number>>({});
-  // Interactive states for self-check reveals (key -> revealed boolean)
-  const [revealedChecks, setRevealedChecks] = useState<Record<string, boolean>>({});
+  const [zoomDiagram, setZoomDiagram] = useState<{ id: string; caption: string } | null>(null);
 
   const feedRef = useRef<HTMLDivElement | null>(null);
   const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -259,7 +210,12 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
     return acc;
   }, []);
 
-  const progressPct = (Math.min(activeIndex + 1, domain.reels.length) / domain.reels.length) * 100;
+  const hint = (key: string) =>
+    settings.showKeyboardHints && (
+      <kbd className="hide-touch" aria-hidden="true">
+        {key}
+      </kbd>
+    );
 
   const renderTocList = (closeMobile?: boolean) => (
     <>
@@ -279,12 +235,13 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
                   if (closeMobile) setTocOpenMobile(false);
                 }}
               >
-                {done ? (
-                  <CheckCircle2 size={18} className="toc-state done" aria-label="Learned" />
-                ) : (
-                  <Circle size={18} className="toc-state" aria-hidden="true" />
-                )}
-                <span className="toc-item-text">{reel.title}</span>
+                <span className={`toc-num ${done ? 'done' : ''}`} aria-hidden="true">
+                  {idx + 1}
+                </span>
+                <span className="toc-item-text">
+                  {reel.title}
+                  {done && <span className="sr-only"> (learned)</span>}
+                </span>
                 {saved && (
                   <Bookmark
                     size={14}
@@ -302,7 +259,7 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
   );
 
   return (
-    <div className={`reels-shell domain-${domain.id}`}>
+    <div className="reels-shell">
       {/* Top Bar */}
       <header className="reels-topbar">
         <button className="btn btn-outline btn-sm" onClick={onExit}>
@@ -334,9 +291,12 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
         </button>
       </header>
 
-      <div className="focus-progress">
-        <ProgressBar value={progressPct} label={`Position in ${domain.shortLabel}`} />
-      </div>
+      <SegmentStrip
+        label={`Reel ${Math.min(activeIndex + 1, domain.reels.length)} of ${domain.reels.length}, ${learnedCount} learned`}
+        states={domain.reels.map((r, i) =>
+          i === activeIndex ? 'current' : completedReels.includes(r.id) ? 'done' : 'open',
+        )}
+      />
 
       {/* Main Workspace */}
       <div className="reels-workspace">
@@ -355,174 +315,11 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
               >
                 <article className="reel-card">
                   <ScrollableCardBody label={reel.title}>
-                    <div className="chip-row">
-                      <span className="chip chip-dom">{KIND_LABELS[reel.kind]}</span>
-                      {reel.objective && <span className="chip">{reel.objective}</span>}
-                      {settings.showPageTags && reel.pages && (
-                        <span className="chip">{reel.pages}</span>
-                      )}
-                    </div>
-
-                    <h2 className="reel-title">{reel.title}</h2>
-                    {reel.lead && <p className="reel-lead">{reel.lead}</p>}
-
-                    {/* Custom SVG Diagram with Tap-to-Expand */}
-                    {reel.diagramId && (
-                      <div className="diagram-frame">
-                        <div className="diagram-header-bar">
-                          <span className="diagram-caption">
-                            {reel.diagramCaption ?? 'Diagram'}
-                          </span>
-                          <button
-                            className="btn btn-ghost btn-sm diagram-zoom-btn"
-                            onClick={() =>
-                              setZoomDiagram({
-                                id: reel.diagramId!,
-                                caption: reel.diagramCaption ?? reel.title,
-                              })
-                            }
-                            aria-label={`Expand diagram: ${reel.diagramCaption ?? reel.title}`}
-                          >
-                            <Maximize2 size={15} aria-hidden="true" />
-                            <span>Expand</span>
-                          </button>
-                        </div>
-                        <DiagramRenderer id={reel.diagramId} />
-                      </div>
-                    )}
-
-                    {/* Bullets */}
-                    {reel.bullets && reel.bullets.length > 0 && (
-                      <ul className="reel-bullets">
-                        {reel.bullets.map((b, bi) => (
-                          <li key={bi}>
-                            {b.label && (
-                              <>
-                                <strong className="marked">{b.label}</strong>{' '}
-                              </>
-                            )}
-                            {b.text}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {/* Numbered Know-Cold List */}
-                    {reel.numberedList && reel.numberedList.length > 0 && (
-                      <ol className="reel-numbered">
-                        {reel.numberedList.map((item, ni) => (
-                          <li key={ni}>
-                            <span className="reel-num-index">{ni + 1}</span>
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-
-                    {/* Reference Table (Responsive Stacked Cards on Mobile) */}
-                    {reel.table && (
-                      <div className="reel-table-wrap">
-                        <table className="reel-table reel-table-responsive">
-                          <thead>
-                            <tr>
-                              {reel.table.headers.map((h) => (
-                                <th key={h}>{h}</th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {reel.table.rows.map((row, ri) => (
-                              <tr key={ri}>
-                                {row.map((cell, ci) => (
-                                  <td key={ci} data-label={reel.table!.headers[ci] ?? ''}>
-                                    {cell}
-                                  </td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    {/* Callouts */}
-                    {reel.callout && <CalloutCard callout={reel.callout} />}
-                    {reel.secondaryCallout && <CalloutCard callout={reel.secondaryCallout} />}
-
-                    {/* Inline practice questions: question and choices only, no explanation */}
-                    {reel.pdfQuestions && reel.pdfQuestions.length > 0 && (
-                      <div className="stack">
-                        {reel.pdfQuestions.map((pq) => {
-                          const picked = pdfAnswers[pq.id];
-                          return (
-                            <div key={pq.id} className="inline-question">
-                              <p className="q-stem-sm">{pq.question}</p>
-                              <McqOptions
-                                choices={pq.choices}
-                                correctIndex={pq.correctIndex}
-                                picked={picked}
-                                graded={picked !== undefined}
-                                onPick={(ci) => setPdfAnswers((prev) => ({ ...prev, [pq.id]: ci }))}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* Interactive Self-Check Recall List */}
-                    {reel.selfChecks && reel.selfChecks.length > 0 && (
-                      <div>
-                        <div className="selfcheck-tools">
-                          <button
-                            className="btn btn-outline btn-sm"
-                            onClick={() => {
-                              const allOpen = reel.selfChecks!.every(
-                                (_, si) => revealedChecks[`${reel.id}-${si}`],
-                              );
-                              const next: Record<string, boolean> = { ...revealedChecks };
-                              reel.selfChecks!.forEach((_, si) => {
-                                next[`${reel.id}-${si}`] = !allOpen;
-                              });
-                              setRevealedChecks(next);
-                            }}
-                          >
-                            {reel.selfChecks.every(
-                              (_, si) => revealedChecks[`${reel.id}-${si}`],
-                            ) ? (
-                              <>
-                                <EyeOff size={16} aria-hidden="true" /> Hide all answers
-                              </>
-                            ) : (
-                              <>
-                                <Eye size={16} aria-hidden="true" /> Show all answers
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <div className="selfcheck-list">
-                          {reel.selfChecks.map((sc, si) => {
-                            const key = `${reel.id}-${si}`;
-                            const open = Boolean(revealedChecks[key]);
-                            return (
-                              <div key={key} className="selfcheck-item">
-                                <button
-                                  className="selfcheck-q"
-                                  aria-expanded={open}
-                                  onClick={() =>
-                                    setRevealedChecks((prev) => ({ ...prev, [key]: !prev[key] }))
-                                  }
-                                >
-                                  <span>{sc.question}</span>
-                                  <ChevronDown size={18} aria-hidden="true" />
-                                </button>
-                                {open && <div className="selfcheck-a">{sc.answer}</div>}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
+                    <ReelBody
+                      reel={reel}
+                      showPages={settings.showPageTags}
+                      onZoomDiagram={setZoomDiagram}
+                    />
                   </ScrollableCardBody>
                 </article>
               </section>
@@ -538,7 +335,6 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
             >
               <article className="reel-card">
                 <div className="reels-end-card">
-                  <CheckCircle2 size={56} aria-hidden="true" />
                   <h2 className="reel-title">
                     {learnedCount === domain.reels.length
                       ? `You've studied all of ${domain.shortLabel}`
@@ -563,82 +359,60 @@ export const ReelsViewer: React.FC<ReelsViewerProps> = ({
             </section>
           </div>
 
-          {/* One control set: a labelled rail on desktop, a thumb-reach bar on phones */}
           <div className="reels-controls" role="group" aria-label="Reel controls">
             <button
-              className="control-btn"
+              className="btn btn-outline"
               onClick={() => scrollToSlide(activeIndex - 1)}
               disabled={activeIndex === 0}
               title="Previous reel (Up arrow or K)"
             >
-              <ChevronUp size={22} aria-hidden="true" />
+              <ChevronUp size={19} aria-hidden="true" />
               <span>Back</span>
+              {hint('↑')}
             </button>
             <button
-              className={`control-btn ${isBookmarked ? 'saved' : ''}`}
+              className={`btn btn-outline ${isBookmarked ? 'on' : ''}`}
               aria-pressed={isBookmarked}
               disabled={!activeReel}
               onClick={() => activeReel && onToggleBookmark(activeReel.id)}
               title="Save for later (B)"
             >
               <Bookmark
-                size={20}
+                size={18}
                 fill={isBookmarked ? 'currentColor' : 'none'}
                 aria-hidden="true"
               />
               <span>{isBookmarked ? 'Saved' : 'Save'}</span>
+              {hint('B')}
             </button>
             <button
-              className={`control-btn ${isCompleted ? 'learned' : ''}`}
+              className={`btn btn-outline ${isCompleted ? 'learned' : ''}`}
               aria-pressed={isCompleted}
               disabled={!activeReel}
               onClick={() => activeReel && onToggleCompleted(activeReel.id)}
               title="Mark as learned (M)"
             >
-              <Check size={22} aria-hidden="true" />
-              <span>{isCompleted ? 'Learned' : 'Mark'}</span>
+              <Check size={19} aria-hidden="true" />
+              <span>{isCompleted ? 'Learned' : 'Mark learned'}</span>
+              {hint('M')}
             </button>
             <button
-              className="control-btn next"
+              className="btn btn-primary"
               onClick={() => scrollToSlide(activeIndex + 1)}
               disabled={activeIndex >= totalSlides - 1}
               title="Next reel (Down arrow or J)"
             >
-              <ChevronDown size={22} aria-hidden="true" />
+              <ChevronDown size={19} aria-hidden="true" />
               <span>Next</span>
+              {hint('↓')}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Desktop Keyboard Hints Bar */}
-      {settings.showKeyboardHints && (
-        <div className="keyboard-bar">
-          <span>
-            <kbd>↑</kbd> <kbd>↓</kbd> Change reel
-          </span>
-          <span>
-            <kbd>B</kbd> Save
-          </span>
-          <span>
-            <kbd>M</kbd> Learned
-          </span>
-          <span>
-            <kbd>Esc</kbd> Exit
-          </span>
-        </div>
-      )}
-
       {zoomDiagram && (
-        <Dialog
-          label={zoomDiagram.caption ?? 'Diagram'}
-          maxWidth={920}
-          onClose={() => setZoomDiagram(null)}
-        >
-          <DialogHeader
-            title={zoomDiagram.caption ?? 'Diagram'}
-            onClose={() => setZoomDiagram(null)}
-          />
+        <Dialog label={zoomDiagram.caption} maxWidth={920} onClose={() => setZoomDiagram(null)}>
+          <DialogHeader title={zoomDiagram.caption} onClose={() => setZoomDiagram(null)} />
           <div className="modal-body diagram-zoom">
             <div>
               <DiagramRenderer id={zoomDiagram.id} />

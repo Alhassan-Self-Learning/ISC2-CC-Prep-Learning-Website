@@ -339,12 +339,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({ onSelect, onClose }) =
           </p>
         ) : (
           results.map((hit) => (
-            <button
-              key={hit.reel.id}
-              className={`search-hit domain-${hit.domain.id}`}
-              onClick={() => open(hit)}
-            >
-              <span className="domain-dot" aria-hidden="true">
+            <button key={hit.reel.id} className="search-hit" onClick={() => open(hit)}>
+              <span className="domain-num" aria-hidden="true">
                 {hit.domain.id === 'ai' ? 'AI' : hit.domain.id.slice(1)}
               </span>
               <span>

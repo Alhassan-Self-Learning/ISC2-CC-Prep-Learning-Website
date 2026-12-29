@@ -120,7 +120,7 @@ export function useStudyStore() {
       root.setAttribute('data-theme', resolved);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', resolved === 'dark' ? '#0e1424' : '#f3f6fc');
+        meta.setAttribute('content', resolved === 'dark' ? '#131514' : '#eceeed');
       }
     };
 

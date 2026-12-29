@@ -5,54 +5,50 @@ import type { DomainId, PracticeQuestion } from '../types';
 
 /* ---------- Progress ---------- */
 
-interface ProgressRingProps {
-  /** 0 to 100 */
-  value: number;
-  size?: number;
-  stroke?: number;
-  children?: React.ReactNode;
-}
+export type SegmentState = 'done' | 'current' | 'open' | 'answered' | 'correct' | 'wrong';
 
-export const ProgressRing: React.FC<ProgressRingProps> = ({
-  value,
-  size = 56,
-  stroke = 6,
-  children,
-}) => {
-  const r = (size - stroke) / 2;
-  const circumference = 2 * Math.PI * r;
-  const clamped = Math.min(Math.max(value, 0), 100);
-  return (
-    <span className="ring" style={{ width: size, height: size }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle className="ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
-        {clamped > 0 && (
-          <circle
-            className="ring-fill"
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            strokeWidth={stroke}
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - clamped / 100)}
-          />
-        )}
-      </svg>
-      <span className="ring-label">{children}</span>
-    </span>
-  );
-};
+/** One mark per item, so progress reads as a count instead of a percentage. */
+export const SegmentStrip: React.FC<{ states: SegmentState[]; label: string }> = ({
+  states,
+  label,
+}) => (
+  <div className="strip" role="img" aria-label={label}>
+    {states.map((state, i) => (
+      <i key={i} className={state} />
+    ))}
+  </div>
+);
 
-export const ProgressBar: React.FC<{ value: number; label: string }> = ({ value, label }) => (
+export const PASS_SCORE = 700;
+
+/** Mock exam scores on the 0 to 1000 scale. The latest is filled, earlier ones are outlined. */
+export const ScoreScale: React.FC<{ scores: number[] }> = ({ scores }) => (
   <div
-    className="progress-track"
-    role="progressbar"
-    aria-label={label}
-    aria-valuemin={0}
-    aria-valuemax={100}
-    aria-valuenow={Math.round(value)}
+    className="score-scale"
+    role="img"
+    aria-label={
+      scores.length > 0
+        ? `Latest score ${scores[0]} of 1000. The pass mark is ${PASS_SCORE}.`
+        : `Scale from 0 to 1000. The pass mark is ${PASS_SCORE}.`
+    }
   >
-    <div className="progress-fill" style={{ transform: `scaleX(${Math.min(value, 100) / 100})` }} />
+    <div className="score-line">
+      <span className="score-pass" style={{ left: `${PASS_SCORE / 10}%` }} />
+      {scores
+        .map((score, i) => (
+          <span
+            key={i}
+            className={`score-dot ${i === 0 ? 'latest' : ''}`}
+            style={{ left: `${score / 10}%` }}
+          />
+        ))
+        .reverse()}
+    </div>
+    <div className="score-labels">
+      <span>0</span>
+      <span style={{ left: `${PASS_SCORE / 10}%` }}>{PASS_SCORE} to pass</span>
+      <span>1000</span>
+    </div>
   </div>
 );
 
@@ -78,9 +74,6 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, sub, actions }) =
 interface FocusHeaderProps extends PageHeaderProps {
   onExit: () => void;
   exitLabel?: string;
-  /** 0 to 100 */
-  progress?: number;
-  progressLabel?: string;
 }
 
 /** Sticky header for distraction-free views (quiz, running exam). */
@@ -90,8 +83,6 @@ export const FocusHeader: React.FC<FocusHeaderProps> = ({
   actions,
   onExit,
   exitLabel = 'Exit',
-  progress,
-  progressLabel = 'Progress',
 }) => (
   <header className="focus-header">
     <div className="focus-header-inner">
@@ -105,11 +96,6 @@ export const FocusHeader: React.FC<FocusHeaderProps> = ({
       </div>
       {actions && <div className="focus-actions">{actions}</div>}
     </div>
-    {progress !== undefined && (
-      <div className="focus-progress">
-        <ProgressBar value={progress} label={progressLabel} />
-      </div>
-    )}
   </header>
 );
 
@@ -128,7 +114,7 @@ export const DomainFilter: React.FC<DomainFilterProps> = ({ value, onChange }) =
     {DOMAINS.map((d) => (
       <button
         key={d.id}
-        className={`pill domain-${d.id}`}
+        className="pill"
         aria-pressed={value === d.id}
         title={d.title}
         onClick={() => onChange(d.id)}
@@ -399,9 +385,9 @@ export const QuestionReview: React.FC<QuestionReviewProps> = ({
           const isRight = choice === q.correctIndex;
           if (filter === 'missed' && isRight) return null;
           return (
-            <article key={q.id} className={`card domain-${q.domainId}`}>
+            <article key={q.id} className="card">
               <div className="card-top">
-                <div className="chip-row">
+                <div className="meta-row">
                   <span className={`verdict ${isRight ? 'right' : 'wrong'}`}>
                     {isRight ? (
                       <CheckCircle2 size={16} aria-hidden="true" />
@@ -410,11 +396,11 @@ export const QuestionReview: React.FC<QuestionReviewProps> = ({
                     )}
                     {isRight ? 'Correct' : choice === undefined ? 'Not answered' : 'Incorrect'}
                   </span>
-                  <span className="chip">Question {idx + 1}</span>
+                  <span className="meta">Question {idx + 1}</span>
                   {showDomain && (
-                    <span className="chip chip-dom">{DOMAIN_MAP[q.domainId].shortLabel}</span>
+                    <span className="meta strong">{DOMAIN_MAP[q.domainId].shortLabel}</span>
                   )}
-                  <span className="chip">{q.topic}</span>
+                  <span className="meta">{q.topic}</span>
                 </div>
                 {!isRight && (
                   <button className="btn btn-outline btn-sm" onClick={() => onReviewReel(q)}>

@@ -1,131 +1,122 @@
 /*
- * Study system
- *   Ink and highlighter yellow carry the interface. Yellow marks the one thing to do next.
- *   Each domain owns a hue, used only for that domain's content and progress.
+ * Paper, ink and highlighter
+ *   Ink carries text and the main action.
+ *   Highlighter yellow marks what has been studied, key terms and memory hooks.
+ *   Pen blue marks the learner's own choices, links and keyboard focus.
  *   Green and red are reserved for right and wrong answers.
  */
+@font-face {
+  font-family: 'Instrument Sans';
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('/fonts/instrument-sans/latin.woff2') format('woff2');
+}
+
 :root {
-  --bg: #f3f6fc;
-  --bg-subtle: #e6ebf5;
+  --bg: #eceeed;
+  --bg-subtle: #dfe3e1;
   --surface: #ffffff;
-  --surface-tint: #f7f9fd;
-  --track: #dfe6f3;
-  --segment: #ffffff;
+  --surface-tint: #f4f6f5;
 
-  --ink: #17223f;
-  --ink-secondary: #46516b;
-  --ink-muted: #596480;
-  --border: #dbe2ef;
-  --border-strong: #b9c4d9;
+  --ink: #181b1a;
+  --ink-secondary: #454b48;
+  --ink-muted: #5c6360;
+  --border: #d3d8d5;
+  --border-strong: #808885;
 
-  /* Highlighter: primary action, memory hooks, saved items */
-  --go: #ffcb3d;
-  --go-hover: #ffd563;
-  --go-edge: #d99a00;
-  --go-ink: #17223f;
-  --mark-stroke: #ffcb3d;
-  --marker: #ffe494;
+  /* Highlighter */
+  --marker: #ffe52e;
+  --marker-edge: #a08900;
+  --marker-ink: #181b1a;
+  --marker-soft: #fff6b3;
 
-  --brand: #33488a;
-  --brand-soft: #e7ecfa;
+  /* The opening panel on the home page and the answer side of a flashcard */
+  --field: #ffe52e;
+  --field-ink: #181b1a;
+  --field-action: #181b1a;
+  --field-action-ink: #ffffff;
 
-  --danger: #c22a35;
-  --danger-soft: #fdecec;
-  --danger-border: #f0b9bc;
-  --danger-ink: #951c26;
+  /* Pen */
+  --pen: #1f45c4;
+  --pen-soft: #e4eafc;
 
-  --success: #1f7a3d;
-  --success-soft: #e4f6e8;
-  --success-border: #a5d9b2;
-  --success-ink: #17602f;
+  --danger: #c0262f;
+  --danger-soft: #fdeaea;
+  --danger-border: #ecb1b4;
+  --danger-ink: #93191f;
 
-  --warn: #8a5300;
-  --warn-soft: #fff6da;
-  --warn-border: #f0d48a;
+  --success: #1c7a40;
+  --success-soft: #e2f4e7;
+  --success-border: #9fd3af;
+  --success-ink: #155e30;
 
-  --info: var(--brand);
-  --info-soft: var(--brand-soft);
-
-  /* Text on top of solid status and domain fills */
   --on-accent: #ffffff;
   --on-danger: #ffffff;
 
-  /* Domain hue. --dom-solid always carries white text. */
-  --dom: var(--brand);
-  --dom-solid: #33488a;
-  --dom-soft: var(--brand-soft);
+  /* Names the diagrams draw with */
+  --dom: var(--pen);
+  --dom-soft: var(--pen-soft);
+  --info: var(--pen);
+  --info-soft: var(--pen-soft);
+  --warn: #7a5c00;
+  --warn-soft: var(--marker-soft);
 
-  --shadow-float: 0 18px 48px rgba(23, 34, 63, 0.22);
+  --shadow-sheet: 0 1px 2px rgba(24, 27, 26, 0.08);
+  --shadow-float: 0 18px 48px rgba(24, 27, 26, 0.26);
 
-  --font-display: 'Lexend', system-ui, sans-serif;
-  --font-body: 'Source Sans 3', system-ui, sans-serif;
+  --font: 'Instrument Sans', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
+  --radius-sm: 3px;
+  --radius-md: 6px;
 
-  --sidebar-width: 272px;
   --ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   --text-scale: 1;
 }
 
-.domain-d1 { --dom: #1d5fd1; --dom-solid: #1d5fd1; --dom-soft: #e5eefd; }
-.domain-d2 { --dom: #7b3fc0; --dom-solid: #7b3fc0; --dom-soft: #f2e9fc; }
-.domain-d3 { --dom: #08756f; --dom-solid: #08756f; --dom-soft: #dcf4f1; }
-.domain-d4 { --dom: #b04a08; --dom-solid: #b04a08; --dom-soft: #fdecdf; }
-.domain-d5 { --dom: #b22468; --dom-solid: #b22468; --dom-soft: #fce7f0; }
-.domain-ai { --dom: #4a5878; --dom-solid: #4a5878; --dom-soft: #e8ecf4; }
-
 :root[data-theme='dark'] {
-  --bg: #0e1424;
-  --bg-subtle: #212b45;
-  --surface: #182036;
-  --surface-tint: #1d2741;
-  --track: #35415f;
-  --segment: #3d4a6e;
+  --bg: #131514;
+  --bg-subtle: #2b2f2d;
+  --surface: #1d201f;
+  --surface-tint: #262a28;
 
-  --ink: #eef2fb;
-  --ink-secondary: #bdc7de;
-  --ink-muted: #9aa6c1;
-  --border: #2b3653;
-  --border-strong: #46547a;
+  --ink: #f0f2f1;
+  --ink-secondary: #c2c8c5;
+  --ink-muted: #9ba39f;
+  --border: #363b38;
+  --border-strong: #717a75;
 
-  --go-edge: #b57f00;
-  --mark-stroke: #17223f;
-  --marker: rgba(255, 203, 61, 0.3);
+  --marker: #f5da24;
+  --marker-edge: #f5da24;
+  --marker-soft: #35311a;
 
-  --brand: #a3b7f5;
-  --brand-soft: #26335a;
+  --field: #2b2914;
+  --field-ink: #fbf3c0;
+  --field-action: #f5da24;
+  --field-action-ink: #181b1a;
 
-  --danger: #ff8a90;
-  --danger-soft: #3a1f2a;
-  --danger-border: #6e3341;
-  --danger-ink: #ffa9ad;
+  --pen: #9db4ff;
+  --pen-soft: #232d4d;
 
-  --success: #6fd38c;
-  --success-soft: #17352b;
-  --success-border: #2f6448;
-  --success-ink: #8fe0a6;
+  --danger: #ff8d90;
+  --danger-soft: #3a2021;
+  --danger-border: #6f3a3d;
+  --danger-ink: #ffb0b2;
 
-  --warn: #ffd166;
-  --warn-soft: #362c19;
-  --warn-border: #6a5423;
+  --success: #74d394;
+  --success-soft: #1a3324;
+  --success-border: #34694a;
+  --success-ink: #98e2b0;
 
-  --on-accent: #0e1424;
-  --on-danger: #0e1424;
+  --on-accent: #131514;
+  --on-danger: #131514;
 
-  --dom-solid: #3b509a;
+  --warn: #f5da24;
 
+  --shadow-sheet: none;
   --shadow-float: 0 20px 56px rgba(0, 0, 0, 0.6);
 }
-
-:root[data-theme='dark'] .domain-d1 { --dom: #86b0ff; --dom-solid: #2459b8; --dom-soft: #1d3158; }
-:root[data-theme='dark'] .domain-d2 { --dom: #cba6fa; --dom-solid: #6e3bab; --dom-soft: #35265a; }
-:root[data-theme='dark'] .domain-d3 { --dom: #5fd3c8; --dom-solid: #0d6d68; --dom-soft: #143a42; }
-:root[data-theme='dark'] .domain-d4 { --dom: #ffb07a; --dom-solid: #a04a12; --dom-soft: #402a22; }
-:root[data-theme='dark'] .domain-d5 { --dom: #ff9cc4; --dom-solid: #a12760; --dom-soft: #42223b; }
-:root[data-theme='dark'] .domain-ai { --dom: #b7c3de; --dom-solid: #4a5878; --dom-soft: #2a3551; }
 
 :root[data-font-scale='compact'] { --text-scale: 0.93; }
 :root[data-font-scale='large'] { --text-scale: 1.12; }
