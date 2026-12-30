@@ -3,46 +3,60 @@ import type { AppView, DomainId } from '../types';
 
 const DOMAIN_IDS: DomainId[] = ['d1', 'd2', 'd3', 'd4', 'd5', 'ai'];
 
-/** Reel numbers are 1-based in the URL so they match the "Reel 3 of 25" label. */
+/** Views whose address is just their name */
+const SIMPLE = [
+  'assessments',
+  'mock-exam',
+  'diagnostic',
+  'custom-test',
+  'facts',
+  'flashcards',
+  'glossary',
+  'cram',
+  'notebook',
+  'plan',
+  'progress',
+] as const;
+
+/** Lesson numbers are 1-based in the URL so they match the "Lesson 3 of 25" label. */
 export function viewToHash(view: AppView): string {
   switch (view.type) {
-    case 'reels':
-      return `#/learn/${view.domainId}${
-        view.initialIndex !== undefined ? `/${view.initialIndex + 1}` : ''
-      }`;
+    case 'hub':
+      return '#/';
+    case 'course':
+      return view.domainId ? `#/course/${view.domainId}` : '#/course';
+    case 'lesson':
+      return `#/learn/${view.domainId}${view.index !== undefined ? `/${view.index + 1}` : ''}`;
     case 'practice':
       return `#/practice/${view.domainId}`;
-    case 'mock-exam':
-      return '#/mock-exam';
-    case 'flashcards':
-      return '#/flashcards';
-    case 'cram':
-      return '#/cram';
+    case 'exercises':
+    case 'cases':
+      return view.id ? `#/${view.type}/${view.id}` : `#/${view.type}`;
     case 'saved':
       return '#/review';
     default:
-      return '#/';
+      return `#/${view.type}`;
   }
 }
 
 function hashToView(hash: string): AppView {
-  const [page, id, reel] = hash.replace(/^#\/?/, '').split('/');
+  const [page, id, lesson] = hash.replace(/^#\/?/, '').split('/');
   const domainId = DOMAIN_IDS.find((d) => d === id);
 
   if (page === 'learn' && domainId) {
-    const n = Number(reel);
+    const n = Number(lesson);
     return {
-      type: 'reels',
+      type: 'lesson',
       domainId,
-      initialIndex: Number.isInteger(n) && n > 0 ? n - 1 : undefined,
+      index: Number.isInteger(n) && n > 0 ? n - 1 : undefined,
     };
   }
+  if (page === 'course') return { type: 'course', domainId };
   if (page === 'practice' && domainId) return { type: 'practice', domainId };
-  if (page === 'mock-exam') return { type: 'mock-exam' };
-  if (page === 'flashcards') return { type: 'flashcards', initialDomain: 'all' };
-  if (page === 'cram') return { type: 'cram' };
+  if (page === 'exercises' || page === 'cases') return { type: page, id: id || undefined };
   if (page === 'review') return { type: 'saved' };
-  return { type: 'hub' };
+  const simple = SIMPLE.find((name) => name === page);
+  return simple ? { type: simple } : { type: 'hub' };
 }
 
 /** Keeps the current view in the URL so browser Back, refresh and bookmarks work. */

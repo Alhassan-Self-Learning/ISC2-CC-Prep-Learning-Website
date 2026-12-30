@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import type {
   AppSettings,
+  AssessmentRecord,
   DomainId,
   MockExamAttempt,
+  StudyPlan,
   StudyProgress,
 } from '../types';
 
@@ -40,7 +42,37 @@ export const DEFAULT_PROGRESS: StudyProgress = {
   mockAttempts: [],
   studyDates: [],
   reelsViewedToday: { date: todayISO(), count: 0, ids: [] },
+  assessments: [],
+  questionStats: {},
+  cards: {},
+  notes: {},
+  activity: {},
+  plan: null,
 };
+
+/** Days until a card is shown again, by step */
+export const CARD_INTERVALS = [0, 1, 3, 7, 16, 35];
+/** From this step on a card counts as mastered */
+export const MASTERED_STEP = 3;
+export type CardRating = 'again' | 'hard' | 'good' | 'easy';
+
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  return toLocalISO(d);
+}
+
+/** Where a rating moves a card, and when it is due again */
+export function nextCardState(step: number, rating: CardRating) {
+  const top = CARD_INTERVALS.length - 1;
+  const next = {
+    again: 0,
+    hard: Math.max(1, step),
+    good: Math.min(step + 1, top),
+    easy: Math.min(step + 2, top),
+  }[rating];
+  return { step: next, due: addDays(todayISO(), CARD_INTERVALS[next]) };
+}
 
 function loadJSON<T>(key: string, fallback: T): T {
   try {
@@ -120,7 +152,7 @@ export function useStudyStore() {
       root.setAttribute('data-theme', resolved);
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', resolved === 'dark' ? '#131514' : '#eceeed');
+        meta.setAttribute('content', resolved === 'dark' ? '#0f1b24' : '#ffffff');
       }
     };
 
@@ -139,6 +171,11 @@ export function useStudyStore() {
   const recordStudyDay = (dates: string[]): string[] => {
     const today = todayISO();
     return dates.includes(today) ? dates : [...dates, today];
+  };
+
+  const bumpActivity = (activity: Record<string, number>, by = 1) => {
+    const today = todayISO();
+    return { ...activity, [today]: (activity[today] ?? 0) + by };
   };
 
   const addTodayReelId = (
@@ -165,7 +202,8 @@ export function useStudyStore() {
       return {
         ...prev,
         completedReels,
-        studyDates: recordStudyDay(prev.studyDates),
+        studyDates: exists ? prev.studyDates : recordStudyDay(prev.studyDates),
+        activity: exists ? prev.activity : bumpActivity(prev.activity),
         reelsViewedToday: exists
           ? prev.reelsViewedToday
           : addTodayReelId(prev.reelsViewedToday, reelId),
@@ -181,19 +219,6 @@ export function useStudyStore() {
     );
   }, []);
 
-  const markReelSeen = useCallback((domainId: DomainId, index: number, reelId: string) => {
-    setProgress((prev) => {
-      const alreadyDone = prev.completedReels.includes(reelId);
-      return {
-        ...prev,
-        lastReelByDomain: { ...prev.lastReelByDomain, [domainId]: index },
-        completedReels: alreadyDone ? prev.completedReels : [...prev.completedReels, reelId],
-        studyDates: recordStudyDay(prev.studyDates),
-        reelsViewedToday: addTodayReelId(prev.reelsViewedToday, reelId),
-      };
-    });
-  }, []);
-
   const toggleBookmark = useCallback((reelId: string) => {
     setProgress((prev) => {
       const exists = prev.bookmarkedReels.includes(reelId);
@@ -206,67 +231,91 @@ export function useStudyStore() {
     });
   }, []);
 
-  const recordQuizResult = useCallback(
-    (domainId: DomainId, score: number, missedIds: string[], correctIds: string[]) => {
+  /** Save a finished assessment, its answers and, where they apply, the quiz or mock exam record. */
+  const recordAssessment = useCallback(
+    (
+      record: AssessmentRecord,
+      missedIds: string[],
+      correctIds: string[],
+      mock?: MockExamAttempt
+    ) => {
       setProgress((prev) => {
-        const existing = prev.quizRecords[domainId];
-        const nextMissed = new Set(prev.missedQuestionIds);
-        missedIds.forEach((id) => nextMissed.add(id));
-        correctIds.forEach((id) => nextMissed.delete(id));
+        const questionStats = { ...prev.questionStats };
+        const mark = (id: string, right: boolean) => {
+          const old = questionStats[id];
+          questionStats[id] = {
+            seen: (old?.seen ?? 0) + 1,
+            correct: (old?.correct ?? 0) + (right ? 1 : 0),
+            lastCorrect: right,
+          };
+        };
+        missedIds.forEach((id) => mark(id, false));
+        correctIds.forEach((id) => mark(id, true));
+
+        const missed = new Set(prev.missedQuestionIds);
+        missedIds.forEach((id) => missed.add(id));
+        correctIds.forEach((id) => missed.delete(id));
+
+        const quizRecords = { ...prev.quizRecords };
+        if (record.kind === 'quiz' && record.refId) {
+          const domainId = record.refId as DomainId;
+          const old = quizRecords[domainId];
+          quizRecords[domainId] = {
+            bestScore: Math.max(old?.bestScore ?? 0, record.correct),
+            lastScore: record.correct,
+            attempts: (old?.attempts ?? 0) + 1,
+            lastAttemptAt: record.date,
+          };
+        }
+
         return {
           ...prev,
-          quizRecords: {
-            ...prev.quizRecords,
-            [domainId]: {
-              bestScore: Math.max(existing?.bestScore ?? 0, score),
-              lastScore: score,
-              attempts: (existing?.attempts ?? 0) + 1,
-              lastAttemptAt: new Date().toISOString(),
-            },
-          },
-          missedQuestionIds: Array.from(nextMissed),
+          questionStats,
+          quizRecords,
+          missedQuestionIds: Array.from(missed),
+          assessments: [record, ...prev.assessments].slice(0, 200),
+          mockAttempts: mock ? [mock, ...prev.mockAttempts].slice(0, 20) : prev.mockAttempts,
           studyDates: recordStudyDay(prev.studyDates),
+          activity: bumpActivity(prev.activity, record.total),
         };
       });
     },
     []
   );
 
-  const recordMockAttempt = useCallback(
-    (attempt: MockExamAttempt, missedIds: string[], correctIds: string[]) => {
-      setProgress((prev) => {
-        const nextMissed = new Set(prev.missedQuestionIds);
-        missedIds.forEach((id) => nextMissed.add(id));
-        correctIds.forEach((id) => nextMissed.delete(id));
-        return {
-          ...prev,
-          mockAttempts: [attempt, ...prev.mockAttempts].slice(0, 20),
-          missedQuestionIds: Array.from(nextMissed),
-          studyDates: recordStudyDay(prev.studyDates),
-        };
-      });
-    },
-    []
-  );
+  const rateCard = useCallback((cardId: string, rating: CardRating) => {
+    setProgress((prev) => {
+      const legacyStep = prev.masteredFlashcards.includes(cardId) ? MASTERED_STEP : 0;
+      const state = nextCardState(prev.cards[cardId]?.step ?? legacyStep, rating);
+      const others = prev.masteredFlashcards.filter((id) => id !== cardId);
+      return {
+        ...prev,
+        cards: { ...prev.cards, [cardId]: state },
+        masteredFlashcards: state.step >= MASTERED_STEP ? [...others, cardId] : others,
+        studyDates: recordStudyDay(prev.studyDates),
+        activity: bumpActivity(prev.activity),
+      };
+    });
+  }, []);
+
+  const saveNote = useCallback((lessonId: string, text: string) => {
+    setProgress((prev) => {
+      const notes = { ...prev.notes };
+      if (text.trim()) notes[lessonId] = { text, updatedAt: new Date().toISOString() };
+      else delete notes[lessonId];
+      return { ...prev, notes };
+    });
+  }, []);
+
+  const savePlan = useCallback((plan: StudyPlan | null) => {
+    setProgress((prev) => ({ ...prev, plan }));
+  }, []);
 
   const resolveMissedQuestion = useCallback((questionId: string) => {
     setProgress((prev) => ({
       ...prev,
       missedQuestionIds: prev.missedQuestionIds.filter((id) => id !== questionId),
     }));
-  }, []);
-
-  const toggleFlashcardMastered = useCallback((cardId: string) => {
-    setProgress((prev) => {
-      const exists = prev.masteredFlashcards.includes(cardId);
-      return {
-        ...prev,
-        masteredFlashcards: exists
-          ? prev.masteredFlashcards.filter((id) => id !== cardId)
-          : [...prev.masteredFlashcards, cardId],
-        studyDates: recordStudyDay(prev.studyDates),
-      };
-    });
   }, []);
 
   const exportData = useCallback(() => {
@@ -280,6 +329,7 @@ export function useStudyStore() {
   const importData = useCallback((jsonText: string): boolean => {
     try {
       const parsed = JSON.parse(jsonText);
+      if (!parsed?.settings && !parsed?.progress) return false;
       if (parsed.settings) {
         setSettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
       }
@@ -304,12 +354,12 @@ export function useStudyStore() {
     updateSettings,
     toggleReelCompleted,
     recordLastReelPosition,
-    markReelSeen,
     toggleBookmark,
-    recordQuizResult,
-    recordMockAttempt,
+    recordAssessment,
     resolveMissedQuestion,
-    toggleFlashcardMastered,
+    rateCard,
+    saveNote,
+    savePlan,
     exportData,
     importData,
     resetProgress,
