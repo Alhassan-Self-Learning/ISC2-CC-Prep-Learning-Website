@@ -1,216 +1,245 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, RotateCw, Shuffle } from 'lucide-react';
-import { DOMAIN_MAP, FLASHCARDS } from '../data';
-import { DomainFilter, PageHeader, SegmentStrip } from './ui';
-import type { DomainId } from '../types';
+import React, { useCallback, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { DOMAIN_MAP } from '../data';
+import { CONCEPT_CARDS, shuffle, TERM_CARDS, type StudyCard } from '../data/assess';
+import { cardStatus, cardStep } from '../lib/cards';
+import { formatDate, plural } from '../lib/progress';
+import {
+  CARD_INTERVALS,
+  MASTERED_STEP,
+  nextCardState,
+  type CardRating,
+} from '../store/useStudyStore';
+import { DomainFilter, Meter, PageHeader, Segmented } from './ui';
+import type { DomainId, StudyProgress } from '../types';
+
+type Deck = 'concepts' | 'terms' | 'all';
+const DECKS: Record<Deck, StudyCard[]> = {
+  concepts: CONCEPT_CARDS,
+  terms: TERM_CARDS,
+  all: [...CONCEPT_CARDS, ...TERM_CARDS],
+};
+
+const NEW_PER_ROUND = 10;
+const MAX_PER_ROUND = 30;
+
+const RATINGS: Array<{ id: CardRating; label: string }> = [
+  { id: 'again', label: 'Again' },
+  { id: 'hard', label: 'Hard' },
+  { id: 'good', label: 'Good' },
+  { id: 'easy', label: 'Easy' },
+];
 
 interface FlashcardsViewProps {
-  initialDomain?: DomainId | 'all';
-  masteredIds: string[];
-  onToggleMastered: (id: string) => void;
-  onExit: () => void;
+  progress: StudyProgress;
+  showKeyboardHints: boolean;
+  onRate: (cardId: string, rating: CardRating) => void;
 }
 
 export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
-  initialDomain = 'all',
-  masteredIds,
-  onToggleMastered,
-  onExit,
+  progress,
+  showKeyboardHints,
+  onRate,
 }) => {
-  const [filterDomain, setFilterDomain] = useState<DomainId | 'all'>(initialDomain);
-  const [unmasteredOnly, setUnmasteredOnly] = useState(false);
-  const [shuffleSeed, setShuffleSeed] = useState(0);
-  const [index, setIndex] = useState(0);
+  const [mode, setMode] = useState<'study' | 'browse'>('study');
+  const [deck, setDeck] = useState<Deck>('all');
+  const [domain, setDomain] = useState<DomainId | 'all'>('all');
+  const [round, setRound] = useState<{ queue: StudyCard[]; size: number } | null>(null);
   const [flipped, setFlipped] = useState(false);
 
-  const deck = useMemo(() => {
-    let list = FLASHCARDS.filter((c) =>
-      filterDomain === 'all' ? true : c.domainId === filterDomain,
-    );
-    if (unmasteredOnly) {
-      list = list.filter((c) => !masteredIds.includes(c.id));
-    }
-    if (shuffleSeed > 0) {
-      const copy = [...list];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(((Math.sin(shuffleSeed * (i + 1)) + 1) / 2) * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
-    }
-    return list;
-  }, [filterDomain, unmasteredOnly, masteredIds, shuffleSeed]);
+  const cards = DECKS[deck].filter((c) => domain === 'all' || c.domainId === domain);
+  const due = cards.filter((c) => cardStatus(c, progress) === 'due');
+  const fresh = cards.filter((c) => cardStatus(c, progress) === 'new');
+  const mastered = cards.filter((c) => cardStep(c.id, progress) >= MASTERED_STEP).length;
+  const nextRound = Math.min(MAX_PER_ROUND, due.length + Math.min(NEW_PER_ROUND, fresh.length));
 
-  const safeIdx = deck.length > 0 ? Math.min(index, deck.length - 1) : 0;
-  const card = deck[safeIdx];
+  const start = () => {
+    const picked = [...shuffle(due), ...shuffle(fresh).slice(0, NEW_PER_ROUND)].slice(
+      0,
+      MAX_PER_ROUND,
+    );
+    setRound({ queue: picked, size: picked.length });
+    setFlipped(false);
+    window.scrollTo(0, 0);
+  };
+
+  const card = round?.queue[0];
+
+  const rate = useCallback(
+    (rating: CardRating) => {
+      if (!round || !card) return;
+      onRate(card.id, rating);
+      const rest = round.queue.slice(1);
+      setRound({ ...round, queue: rating === 'again' ? [...rest, card] : rest });
+      setFlipped(false);
+    },
+    [card, onRate, round],
+  );
 
   useEffect(() => {
+    if (!card) return;
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isInteractive = Boolean(
-        target &&
-        target.closest('button, a, input, select, textarea') &&
-        !target.hasAttribute('data-flashcard-surface'),
-      );
-
-      if (e.key === 'Escape') {
-        onExit();
-      } else if ((e.key === ' ' || e.key === 'Enter') && !isInteractive) {
+      if (target?.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        // A focused button already does its own thing with these keys
+        if (target?.closest('button')) return;
         e.preventDefault();
         setFlipped((v) => !v);
-      } else if (
-        e.key === 'ArrowRight' &&
-        safeIdx < deck.length - 1 &&
-        !target?.closest('input, textarea')
-      ) {
-        setFlipped(false);
-        setIndex(safeIdx + 1);
-      } else if (e.key === 'ArrowLeft' && safeIdx > 0 && !target?.closest('input, textarea')) {
-        setFlipped(false);
-        setIndex(safeIdx - 1);
+      } else if (flipped && RATINGS[Number(e.key) - 1]) {
+        rate(RATINGS[Number(e.key) - 1].id);
+      } else if (e.key === 'Escape') {
+        setRound(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [deck.length, onExit, safeIdx]);
+  }, [card, flipped, rate]);
 
-  const masteredInScope = FLASHCARDS.filter(
-    (c) => (filterDomain === 'all' || c.domainId === filterDomain) && masteredIds.includes(c.id),
-  ).length;
-  const totalInScope = FLASHCARDS.filter(
-    (c) => filterDomain === 'all' || c.domainId === filterDomain,
-  ).length;
+  /* ---------- A round in progress ---------- */
 
-  const goTo = (next: number) => {
-    setFlipped(false);
-    setIndex(next);
-  };
-  const pickDomain = (id: DomainId | 'all') => {
-    setFilterDomain(id);
-    goTo(0);
-  };
-  const isMastered = card ? masteredIds.includes(card.id) : false;
+  if (round && card) {
+    const doneCount = round.size - round.queue.length;
+    const step = cardStep(card.id, progress);
+    return (
+      <div className="page narrow">
+        <div className="round-top">
+          <p>
+            <strong>{round.queue.length}</strong> left in this round
+          </p>
+          <button className="btn btn-ghost btn-sm" onClick={() => setRound(null)}>
+            <X size={16} aria-hidden="true" /> End round
+          </button>
+        </div>
+        <Meter value={(doneCount / round.size) * 100} label="Cards finished in this round" />
+
+        <button
+          key={card.id}
+          className={`flashcard ${flipped ? 'flipped' : ''}`}
+          onClick={() => setFlipped((v) => !v)}
+        >
+          <span className="flashcard-meta">
+            <span>{DOMAIN_MAP[card.domainId].title}</span>
+            <span>{card.category}</span>
+          </span>
+          <span className={flipped ? 'flashcard-prompt' : 'flashcard-front'}>{card.front}</span>
+          {flipped ? (
+            <span className="flashcard-back" aria-live="polite">
+              {card.back}
+            </span>
+          ) : (
+            <span className="flashcard-hint">Think of the answer, then turn the card</span>
+          )}
+        </button>
+
+        {flipped ? (
+          <>
+            <p className="rate-label" id="rate-label">
+              How well did you know it?
+            </p>
+            <div className="rate-row" role="group" aria-labelledby="rate-label">
+              {RATINGS.map((r, i) => {
+                const days = CARD_INTERVALS[nextCardState(step, r.id).step];
+                return (
+                  <button key={r.id} className={`rate ${r.id}`} onClick={() => rate(r.id)}>
+                    <strong>{r.label}</strong>
+                    <span>{days === 0 ? 'This round' : plural(days, 'day')}</span>
+                    {showKeyboardHints && <kbd aria-hidden="true">{i + 1}</kbd>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <button className="btn btn-primary btn-lg btn-block" onClick={() => setFlipped(true)}>
+            Show answer
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------- Overview ---------- */
+
+  const upcoming = cards
+    .map((c) => progress.cards[c.id]?.due)
+    .filter((d): d is string => Boolean(d))
+    .sort()[0];
 
   return (
     <div className="page narrow">
       <PageHeader
         title="Flashcards"
-        sub={`${masteredInScope} of ${totalInScope} mastered`}
-        actions={
-          <>
-            <button
-              className={`btn btn-outline ${unmasteredOnly ? 'on' : ''}`}
-              aria-pressed={unmasteredOnly}
-              onClick={() => {
-                setUnmasteredOnly((v) => !v);
-                goTo(0);
-              }}
-            >
-              {unmasteredOnly && <Check size={17} aria-hidden="true" />} Only unmastered
-            </button>
-            <button
-              className="btn btn-outline"
-              onClick={() => {
-                setShuffleSeed((v) => v + 1);
-                goTo(0);
-              }}
-            >
-              <Shuffle size={17} aria-hidden="true" /> Shuffle
-            </button>
-          </>
-        }
+        sub="Cards you know come back later. Cards you miss come back sooner."
       />
-
-      <DomainFilter value={filterDomain} onChange={pickDomain} />
-
-      {card ? (
-        <div className="flashcards">
-          <div className="flashcard-progress">
-            <SegmentStrip
-              label={`Card ${safeIdx + 1} of ${deck.length}`}
-              states={deck.map((c, i) =>
-                i === safeIdx ? 'current' : masteredIds.includes(c.id) ? 'done' : 'open',
-              )}
-            />
-            <span className="num">
-              {safeIdx + 1} / {deck.length}
-            </span>
-          </div>
-
-          <div
-            className="flashcard"
-            onClick={() => setFlipped((v) => !v)}
-            role="button"
-            tabIndex={0}
-            data-flashcard-surface="true"
-            aria-label={
-              flipped
-                ? `Answer: ${card.back}. Press Space to see the question.`
-                : `Question: ${card.front}. Press Space to see the answer.`
-            }
-          >
-            {/* Keyed so a new card appears face up instead of flipping back over its answer */}
-            <div key={card.id} className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
-              <div className="flashcard-face front" aria-hidden={flipped}>
-                <div className="meta-row">
-                  <span className="meta strong">{DOMAIN_MAP[card.domainId].shortLabel}</span>
-                  <span className="meta">{card.category}</span>
-                  {isMastered && <span className="meta done">Mastered</span>}
-                </div>
-                <p className="flashcard-prompt">{card.front}</p>
-                <span className="flashcard-hint">
-                  <RotateCw size={16} aria-hidden="true" /> Tap or press Space to flip
-                </span>
-              </div>
-              <div className="flashcard-face back" aria-hidden={!flipped}>
-                <div className="meta-row">
-                  <span className="meta strong">Answer</span>
-                  {card.pageRef && <span className="meta">{card.pageRef}</span>}
-                </div>
-                <p className="flashcard-answer">{card.back}</p>
-                <span className="flashcard-hint">
-                  <RotateCw size={16} aria-hidden="true" /> Flip back
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flashcard-actions">
-            <button
-              className="btn btn-outline"
-              disabled={safeIdx === 0}
-              onClick={() => goTo(safeIdx - 1)}
-            >
-              <ArrowLeft size={17} aria-hidden="true" /> Previous
-            </button>
-            <button
-              className={`btn btn-outline ${isMastered ? 'learned' : ''}`}
-              aria-pressed={isMastered}
-              onClick={() => {
-                if (unmasteredOnly) setFlipped(false);
-                onToggleMastered(card.id);
-              }}
-            >
-              <Check size={18} aria-hidden="true" /> {isMastered ? 'Mastered' : 'Got it'}
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={safeIdx >= deck.length - 1}
-              onClick={() => goTo(safeIdx + 1)}
-            >
-              Next <ArrowRight size={17} aria-hidden="true" />
-            </button>
-          </div>
+      {round && round.queue.length === 0 && (
+        <div className="notice success" role="status">
+          Round finished. You went through {plural(round.size, 'card')}.
         </div>
-      ) : (
-        <div className="card empty">
-          <CheckCircle2 size={44} aria-hidden="true" />
-          <h2>Every card here is mastered</h2>
-          <p>Pick another domain, or show all cards to keep them fresh.</p>
-          <button className="btn btn-primary" onClick={() => setUnmasteredOnly(false)}>
-            Show all cards
-          </button>
+      )}
+      <Segmented
+        label="Mode"
+        value={mode}
+        onChange={setMode}
+        options={[
+          { id: 'study', label: 'Study' },
+          { id: 'browse', label: 'Browse all' },
+        ]}
+      />
+      <section className="card form">
+        <div className="field">
+          <h2>Deck</h2>
+          <Segmented
+            label="Deck"
+            value={deck}
+            onChange={setDeck}
+            options={[
+              { id: 'all', label: `All (${DECKS.all.length})` },
+              { id: 'concepts', label: `Concepts (${DECKS.concepts.length})` },
+              { id: 'terms', label: `Key terms (${DECKS.terms.length})` },
+            ]}
+          />
         </div>
+        <DomainFilter value={domain} onChange={setDomain} />
+        {mode === 'study' && (
+          <>
+            <dl className="tiles">
+              <div>
+                <dt>Due today</dt>
+                <dd>{due.length}</dd>
+              </div>
+              <div>
+                <dt>Not studied yet</dt>
+                <dd>{fresh.length}</dd>
+              </div>
+              <div>
+                <dt>Mastered</dt>
+                <dd>{mastered}</dd>
+              </div>
+            </dl>
+            {nextRound > 0 ? (
+              <button className="btn btn-primary btn-lg" onClick={start}>
+                Study {plural(nextRound, 'card')}
+              </button>
+            ) : (
+              <p>
+                You are up to date with this deck.
+                {upcoming && ` The next card is due on ${formatDate(upcoming)}.`}
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
+      {mode === 'browse' && (
+        <ul className="card-grid">
+          {cards.map((c) => (
+            <li key={c.id} className="card">
+              <h2>{c.front}</h2>
+              <p>{c.back}</p>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

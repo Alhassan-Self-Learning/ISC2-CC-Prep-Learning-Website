@@ -1,121 +1,110 @@
 /*
- * Paper, ink and highlighter
- *   Ink carries text and the main action.
- *   Highlighter yellow marks what has been studied, key terms and memory hooks.
- *   Pen blue marks the learner's own choices, links and keyboard focus.
- *   Green and red are reserved for right and wrong answers.
+ * A calm workspace for long study sessions.
+ *   Petrol blue marks actions, progress and where you are.
+ *   Green and red are reserved for right and wrong, amber for time and traps.
+ *   Domains are told apart by their number, never by colour.
  */
 @font-face {
-  font-family: 'Instrument Sans';
-  font-weight: 400 700;
+  font-family: 'IBM Plex Sans';
+  font-weight: 100 700;
   font-style: normal;
   font-display: swap;
-  src: url('/fonts/instrument-sans/latin.woff2') format('woff2');
+  src: url('/fonts/ibm-plex-sans/latin.woff2') format('woff2');
 }
 
 :root {
-  --bg: #eceeed;
-  --bg-subtle: #dfe3e1;
+  --bg: #f4f7f9;
+  --bg-subtle: #e6ecf0;
   --surface: #ffffff;
-  --surface-tint: #f4f6f5;
+  --surface-tint: #f7fafb;
 
-  --ink: #181b1a;
-  --ink-secondary: #454b48;
-  --ink-muted: #5c6360;
-  --border: #d3d8d5;
-  --border-strong: #808885;
+  --ink: #13232e;
+  --ink-secondary: #3d4f5c;
+  --ink-muted: #566875;
+  --border: #d9e1e7;
+  --border-strong: #82929d;
 
-  /* Highlighter */
-  --marker: #ffe52e;
-  --marker-edge: #a08900;
-  --marker-ink: #181b1a;
-  --marker-soft: #fff6b3;
+  --primary: #005f85;
+  --primary-hover: #004a68;
+  --primary-soft: #e0eff6;
+  --on-primary: #ffffff;
 
-  /* The opening panel on the home page and the answer side of a flashcard */
-  --field: #ffe52e;
-  --field-ink: #181b1a;
-  --field-action: #181b1a;
-  --field-action-ink: #ffffff;
+  --panel: #0b3447;
+  --panel-ink: #ffffff;
+  --panel-muted: #bcd2dc;
+  --panel-line: #2a5165;
 
-  /* Pen */
-  --pen: #1f45c4;
-  --pen-soft: #e4eafc;
-
+  --success: #1b7a43;
+  --success-soft: #e4f4ea;
+  --success-border: #9ccfb0;
   --danger: #c0262f;
-  --danger-soft: #fdeaea;
-  --danger-border: #ecb1b4;
-  --danger-ink: #93191f;
-
-  --success: #1c7a40;
-  --success-soft: #e2f4e7;
-  --success-border: #9fd3af;
-  --success-ink: #155e30;
+  --danger-soft: #fdecec;
+  --danger-border: #ecb3b6;
+  --warn: #8a5a00;
+  --warn-soft: #fdf3dc;
+  --warn-border: #e5c98d;
 
   --on-accent: #ffffff;
   --on-danger: #ffffff;
 
   /* Names the diagrams draw with */
-  --dom: var(--pen);
-  --dom-soft: var(--pen-soft);
-  --info: var(--pen);
-  --info-soft: var(--pen-soft);
-  --warn: #7a5c00;
-  --warn-soft: var(--marker-soft);
+  --dom: var(--primary);
+  --dom-soft: var(--primary-soft);
+  --info: var(--primary);
+  --info-soft: var(--primary-soft);
 
-  --shadow-sheet: 0 1px 2px rgba(24, 27, 26, 0.08);
-  --shadow-float: 0 18px 48px rgba(24, 27, 26, 0.26);
+  --shadow-float: 0 16px 48px rgba(11, 52, 71, 0.24);
+  --backdrop: rgba(11, 30, 41, 0.5);
 
-  --font: 'Instrument Sans', system-ui, sans-serif;
+  --font: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --radius-sm: 3px;
-  --radius-md: 6px;
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
 
-  --ease: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --sidebar: 15.5rem;
+  --topbar: 3.75rem;
   --text-scale: 1;
 }
 
 :root[data-theme='dark'] {
-  --bg: #131514;
-  --bg-subtle: #2b2f2d;
-  --surface: #1d201f;
-  --surface-tint: #262a28;
+  color-scheme: dark;
 
-  --ink: #f0f2f1;
-  --ink-secondary: #c2c8c5;
-  --ink-muted: #9ba39f;
-  --border: #363b38;
-  --border-strong: #717a75;
+  --bg: #0f1b24;
+  --bg-subtle: #263945;
+  --surface: #172630;
+  --surface-tint: #1c2d38;
 
-  --marker: #f5da24;
-  --marker-edge: #f5da24;
-  --marker-soft: #35311a;
+  --ink: #eaf1f5;
+  --ink-secondary: #c0ced7;
+  --ink-muted: #9aabb7;
+  --border: #2b3e4a;
+  --border-strong: #71879a;
 
-  --field: #2b2914;
-  --field-ink: #fbf3c0;
-  --field-action: #f5da24;
-  --field-action-ink: #181b1a;
+  --primary: #6cc0e4;
+  --primary-hover: #8fd0ec;
+  --primary-soft: #17394a;
+  --on-primary: #06222f;
 
-  --pen: #9db4ff;
-  --pen-soft: #232d4d;
+  --panel: #123f55;
+  --panel-line: #2f5f77;
 
-  --danger: #ff8d90;
-  --danger-soft: #3a2021;
-  --danger-border: #6f3a3d;
-  --danger-ink: #ffb0b2;
+  --success: #6fcf95;
+  --success-soft: #173426;
+  --success-border: #2f6647;
+  --danger: #ff9296;
+  --danger-soft: #3a2024;
+  --danger-border: #74393f;
+  --warn: #f0c063;
+  --warn-soft: #35290f;
+  --warn-border: #6a531f;
 
-  --success: #74d394;
-  --success-soft: #1a3324;
-  --success-border: #34694a;
-  --success-ink: #98e2b0;
+  --on-accent: #06222f;
+  --on-danger: #2a0b0d;
 
-  --on-accent: #131514;
-  --on-danger: #131514;
-
-  --warn: #f5da24;
-
-  --shadow-sheet: none;
   --shadow-float: 0 20px 56px rgba(0, 0, 0, 0.6);
+  --backdrop: rgba(3, 10, 14, 0.68);
 }
 
 :root[data-font-scale='compact'] { --text-scale: 0.93; }

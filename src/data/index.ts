@@ -4,7 +4,7 @@ import { DOMAIN_3 } from './domain3';
 import { DOMAIN_4 } from './domain4';
 import { DOMAIN_5 } from './domain5';
 import { DOMAIN_AI } from './domainAI';
-import type { DomainId, DomainSection, FlashcardItem, PracticeQuestion, ReelItem } from '../types';
+import type { DomainId, DomainSection, FlashcardItem, ReelItem } from '../types';
 
 export const DOMAINS: DomainSection[] = [
   DOMAIN_1,
@@ -24,57 +24,10 @@ export const DOMAIN_MAP: Record<DomainId, DomainSection> = {
   ai: DOMAIN_AI,
 };
 
-export const ALL_PRACTICE_QUESTIONS: PracticeQuestion[] = DOMAINS.flatMap(
-  (d) => d.practiceQuestions
-);
-
 export const ALL_REELS: Array<{ domain: DomainSection; reel: ReelItem; index: number }> =
   DOMAINS.flatMap((domain) =>
     domain.reels.map((reel, index) => ({ domain, reel, index }))
   );
-
-export const TOTAL_REELS_COUNT = ALL_REELS.length;
-export const TOTAL_PRACTICE_COUNT = ALL_PRACTICE_QUESTIONS.length;
-
-/**
- * Matches a practice question topic back to the best-matching study reel index
- * inside that domain so missed questions link directly to the concept reel.
- */
-export function findRelatedReelIndex(domainId: DomainId, topic: string): number {
-  const domain = DOMAIN_MAP[domainId];
-  if (!domain) return 0;
-  const tokens = topic
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 2 && !['vs', 'and', 'the', 'of', 'in'].includes(w));
-
-  let bestIdx = 1; // skip cover reel #0 by default
-  let bestScore = -1;
-
-  domain.reels.forEach((reel, idx) => {
-    if (reel.kind === 'cover' || reel.kind === 'self-check' || reel.kind === 'quick-review') return;
-    const haystack = [
-      reel.title,
-      reel.chapter,
-      ...(reel.tags ?? []),
-      reel.lead ?? '',
-    ]
-      .join(' ')
-      .toLowerCase();
-    let score = 0;
-    for (const tok of tokens) {
-      if (haystack.includes(tok)) score += 2;
-    }
-    if (reel.kind === 'pdf-check') score -= 0.5; // prefer concept/table/diagram reels over check reels
-    if (score > bestScore) {
-      bestScore = score;
-      bestIdx = idx;
-    }
-  });
-
-  return Math.min(bestIdx, domain.reels.length - 1);
-}
 
 // Curated + PDF Self-Check Flashcards across all 6 sections
 export const FLASHCARDS: FlashcardItem[] = [

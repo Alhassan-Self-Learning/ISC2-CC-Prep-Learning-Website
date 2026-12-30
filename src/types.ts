@@ -124,6 +124,57 @@ export interface MockExamAttempt {
   durationSec: number;
 }
 
+export type AssessmentKind =
+  | 'diagnostic'
+  | 'quiz'
+  | 'facts'
+  | 'exercise'
+  | 'case'
+  | 'custom'
+  | 'mock';
+
+/** One finished assessment, of any kind */
+export interface AssessmentRecord {
+  id: string;
+  kind: AssessmentKind;
+  title: string;
+  date: string;
+  correct: number;
+  total: number;
+  durationSec: number;
+  /** [correct, total] for each domain that appeared */
+  byDomain: Partial<Record<DomainId, [number, number]>>;
+  /** Which case, exercise or domain it was, so a page can find its own results */
+  refId?: string;
+}
+
+export interface QuestionStat {
+  seen: number;
+  correct: number;
+  lastCorrect: boolean;
+}
+
+/** Spaced repetition state of one flashcard */
+export interface CardState {
+  /** 0 is new or forgotten. Each good answer moves the card up a step. */
+  step: number;
+  /** Local date the card is next due */
+  due: string;
+}
+
+export interface LessonNote {
+  text: string;
+  updatedAt: string;
+}
+
+export interface StudyPlan {
+  examDate: string;
+  /** Days of the week to study, 0 is Sunday */
+  weekdays: number[];
+  /** What was finished when today began, so today's list stays put while it is worked through */
+  snapshot: { date: string; lessons: string[]; quizzes: DomainId[] };
+}
+
 export interface StudyProgress {
   completedReels: string[];
   bookmarkedReels: string[];
@@ -134,13 +185,31 @@ export interface StudyProgress {
   mockAttempts: MockExamAttempt[];
   studyDates: string[];
   reelsViewedToday: { date: string; count: number; ids?: string[] };
+  assessments: AssessmentRecord[];
+  questionStats: Record<string, QuestionStat>;
+  cards: Record<string, CardState>;
+  notes: Record<string, LessonNote>;
+  /** How many lessons, questions and cards were done on each date */
+  activity: Record<string, number>;
+  plan: StudyPlan | null;
 }
 
 export type AppView =
   | { type: 'hub' }
-  | { type: 'reels'; domainId: DomainId; initialIndex?: number }
+  | { type: 'course'; domainId?: DomainId }
+  | { type: 'lesson'; domainId: DomainId; index?: number }
+  | { type: 'assessments' }
   | { type: 'practice'; domainId: DomainId }
   | { type: 'mock-exam' }
-  | { type: 'flashcards'; initialDomain?: DomainId | 'all' }
+  | { type: 'diagnostic' }
+  | { type: 'custom-test' }
+  | { type: 'facts' }
+  | { type: 'exercises'; id?: string }
+  | { type: 'cases'; id?: string }
+  | { type: 'flashcards' }
+  | { type: 'glossary' }
   | { type: 'cram' }
-  | { type: 'saved' };
+  | { type: 'notebook' }
+  | { type: 'saved' }
+  | { type: 'plan' }
+  | { type: 'progress' };

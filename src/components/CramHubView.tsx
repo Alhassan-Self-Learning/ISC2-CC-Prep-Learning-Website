@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { ExternalLink } from 'lucide-react';
 import { DOMAINS } from '../data';
-import { DomainFilter, PageHeader } from './ui';
-import type { DomainId, ReelCallout } from '../types';
+import { DomainFilter, PageHeader, Segmented } from './ui';
+import type { AppView, DomainId, ReelCallout } from '../types';
 
 interface CramHubViewProps {
-  onJumpToReel: (domainId: DomainId, reelIndex: number) => void;
+  onNavigate: (view: AppView) => void;
 }
 
 type CramTab = 'traps' | 'know-cold' | 'ports-ip' | 'frameworks';
@@ -26,7 +25,9 @@ const CALLOUT_GROUPS: Array<{ variant: ReelCallout['variant']; heading: string }
 /** Titles that only repeat the group heading */
 const GENERIC_TITLE = /^(exam (trap|tip)|memory hook)$/i;
 
-export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
+export const CramHubView: React.FC<CramHubViewProps> = ({ onNavigate }) => {
+  const openLesson = (domainId: DomainId, index: number) =>
+    onNavigate({ type: 'lesson', domainId, index });
   const [tab, setTab] = useState<CramTab>('traps');
   const [domainFilter, setDomainFilter] = useState<DomainId | 'all'>('all');
 
@@ -43,22 +44,11 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
   return (
     <div className="page">
       <PageHeader
-        title="Exam cram"
-        sub="The last-week review: traps, memory hooks and cheat sheets."
+        title="Cheat sheets"
+        sub="For the last week before the exam: traps, memory hooks and the facts to know cold."
       />
 
-      <div className="segmented tabs">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            className={tab === t.id ? 'active' : ''}
-            aria-pressed={tab === t.id}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Segmented label="Cheat sheet" value={tab} onChange={setTab} options={TABS} />
 
       {(tab === 'traps' || tab === 'know-cold') && (
         <DomainFilter value={domainFilter} onChange={setDomainFilter} />
@@ -79,8 +69,8 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
                     <li key={`${reel.id}-${callout.title}`}>
                       {!GENERIC_TITLE.test(callout.title.trim()) && <h3>{callout.title}</h3>}
                       <p>{callout.body}</p>
-                      <button className="text-link" onClick={() => onJumpToReel(domain.id, idx)}>
-                        {domain.shortLabel}, reel {idx + 1}
+                      <button className="text-link" onClick={() => openLesson(domain.id, idx)}>
+                        {reel.title}
                       </button>
                     </li>
                   ))}
@@ -100,18 +90,12 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
             return (
               <section key={d.id} className="card">
                 <div className="card-top">
-                  <div>
-                    <span className="meta strong">{d.shortLabel}</span>
-                    <h2 className="card-title">{qr.title}</h2>
-                  </div>
-                  <button
-                    className="btn btn-outline btn-sm"
-                    onClick={() => onJumpToReel(d.id, qrIdx)}
-                  >
-                    Open reel <ExternalLink size={14} aria-hidden="true" />
+                  <h2 className="card-title">{d.title}</h2>
+                  <button className="text-link" onClick={() => openLesson(d.id, qrIdx)}>
+                    Open the lesson<span className="sr-only"> for {d.title}</span>
                   </button>
                 </div>
-                <ol className="reel-numbered">
+                <ol className="prose-list numbered">
                   {qr.numberedList.map((line, li) => (
                     <li key={li}>{line}</li>
                   ))}
@@ -125,15 +109,15 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
       {tab === 'ports-ip' && (
         <div className="stack">
           <div className="card">
-            <h2 className="card-title">Essential Exam Ports & Ranges</h2>
-            <div className="table-wrap">
+            <h2 className="card-title">Ports to know</h2>
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Table">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Port</th>
-                    <th>Protocol / Service</th>
-                    <th>Range Category</th>
-                    <th>Key Exam Detail</th>
+                    <th>Service</th>
+                    <th>Range</th>
+                    <th>What to remember</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -203,29 +187,29 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
           </div>
 
           <div className="card">
-            <h2 className="card-title">IPv4 Validation & Cryptography Quick Reference</h2>
-            <ul className="reel-bullets">
+            <h2 className="card-title">IPv4 and cryptography</h2>
+            <ul className="prose-list">
               <li>
-                <strong className="marked">Valid IPv4 Host Rules:</strong> No octet &gt; 255 · First
-                octet NEVER 127 (loopback) · First octet NEVER &gt; 223 (224–239 multicast, 240–255
+                <strong>Valid IPv4 Host Rules:</strong> No octet &gt; 255; first
+                octet NEVER 127 (loopback); First octet NEVER &gt; 223 (224–239 multicast, 240–255
                 experimental).
               </li>
               <li>
-                <strong className="marked">169.254.x.x (APIPA):</strong> Self-assigned when DHCP
+                <strong>169.254.x.x (APIPA):</strong> Self-assigned when DHCP
                 server is unreachable.
               </li>
               <li>
-                <strong className="marked">Wi-Fi Security:</strong> Open, WEP, WPA (TKIP) = Insecure
-                · WPA2 (AES-CCMP) & WPA3 (CCMP + SAE) = Secure.
+                <strong>Wi-Fi Security:</strong> Open, WEP, WPA (TKIP) = Insecure;
+                WPA2 (AES-CCMP) & WPA3 (CCMP + SAE) = Secure.
               </li>
               <li>
-                <strong className="marked">Symmetric vs Asymmetric:</strong> AES = shared key, fast,
-                n(n-1)/2 keys · RSA = public/private pair, slower, 2 keys/user (encrypt with
+                <strong>Symmetric vs Asymmetric:</strong> AES = shared key, fast,
+                n(n-1)/2 keys; RSA = public/private pair, slower, 2 keys/user (encrypt with
                 recipient&apos;s public key, decrypt with recipient&apos;s private key).
               </li>
               <li>
-                <strong className="marked">Hashes:</strong> MD5 (128-bit) & SHA-1 (160-bit) =
-                INSECURE · SHA-2 (224/256/384/512) & SHA-3 (Keccak) = secure.
+                <strong>Hashes:</strong> MD5 (128-bit) & SHA-1 (160-bit) =
+                INSECURE; SHA-2 (224/256/384/512) & SHA-3 (Keccak) = secure.
               </li>
             </ul>
           </div>
@@ -234,14 +218,14 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
 
       {tab === 'frameworks' && (
         <div className="card">
-          <h2 className="card-title">Master Frameworks, Standards & Models Matrix</h2>
-          <div className="table-wrap">
+          <h2 className="card-title">Frameworks, standards and models</h2>
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Table">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Standard / Model</th>
+                  <th>Name</th>
                   <th>Domain</th>
-                  <th>Core Exam Fact</th>
+                  <th>What to remember</th>
                 </tr>
               </thead>
               <tbody>
@@ -279,14 +263,14 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
                   <td>ISO 31000 / 27001 / 27002</td>
                   <td>D1 / D2</td>
                   <td>
-                    31000 = all org risk · 27001 = ISMS requirements · 27002 = detailed controls.
+                    31000 = all org risk; 27001 = ISMS requirements; 27002 = detailed controls.
                   </td>
                 </tr>
                 <tr>
                   <td>NIST SP 800-63 / ISO 24760</td>
                   <td>D3</td>
                   <td>
-                    800-63 = Digital Identity Guidelines · 24760 = international identity lifecycle
+                    800-63 = Digital Identity Guidelines; 24760 = international identity lifecycle
                     framework.
                   </td>
                 </tr>
@@ -294,7 +278,7 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
                   <td>MAC / DAC / RBAC</td>
                   <td>D3</td>
                   <td>
-                    MAC = OS + labels (strictest) · DAC = owner + ACLs (most common) · RBAC = roles.
+                    MAC = OS + labels (strictest); DAC = owner + ACLs (most common); RBAC = roles.
                   </td>
                 </tr>
                 <tr>
@@ -309,15 +293,15 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
                   <td>NIST SP 800-61 Rev. 2</td>
                   <td>D5</td>
                   <td>
-                    4 IR phases: Preparation · Detection & Analysis · Containment, Eradication &
-                    Recovery · Post-Incident Activity.
+                    4 IR phases: Preparation; Detection & Analysis; Containment, Eradication &
+                    Recovery; Post-Incident Activity.
                   </td>
                 </tr>
                 <tr>
                   <td>ATT&CK / Kill Chain / Diamond</td>
                   <td>D5</td>
                   <td>
-                    ATT&CK = TTPs · Kill Chain = 7 stages (R-W-D-E-I-C-A) · Diamond = Adversary,
+                    ATT&CK = TTPs; Kill Chain = 7 stages (R-W-D-E-I-C-A); Diamond = Adversary,
                     Capability, Infrastructure, Victim.
                   </td>
                 </tr>

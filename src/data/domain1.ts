@@ -35,7 +35,7 @@ export const DOMAIN_1: DomainSection = {
       callout: {
         variant: 'note',
         title: 'Study Tip',
-        body: 'Scroll down (or press ↓ / J) to move reel by reel. Page tags such as p.23 refer to PDF page numbers in Mike Chapple\'s CC Study Guide, 2nd Edition.',
+        body: 'Work through the lessons in order, then take the domain quiz. Page tags such as p.23 refer to PDF page numbers in Mike Chapple\'s CC Study Guide, 2nd Edition.',
       },
       tags: ['domain 1', 'overview', 'exam weight', '700/1000'],
     },
