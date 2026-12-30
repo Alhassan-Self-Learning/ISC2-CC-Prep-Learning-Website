@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, RotateCw, Shuffle } from 'lucide-react';
 import { DOMAIN_MAP, FLASHCARDS } from '../data';
-import { DomainFilter, PageHeader, ProgressBar } from './ui';
+import { DomainFilter, PageHeader, SegmentStrip } from './ui';
 import type { DomainId } from '../types';
 
 interface FlashcardsViewProps {
@@ -124,9 +124,14 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
       <DomainFilter value={filterDomain} onChange={pickDomain} />
 
       {card ? (
-        <div className={`flashcards domain-${card.domainId}`}>
+        <div className="flashcards">
           <div className="flashcard-progress">
-            <ProgressBar value={((safeIdx + 1) / deck.length) * 100} label="Position in deck" />
+            <SegmentStrip
+              label={`Card ${safeIdx + 1} of ${deck.length}`}
+              states={deck.map((c, i) =>
+                i === safeIdx ? 'current' : masteredIds.includes(c.id) ? 'done' : 'open',
+              )}
+            />
             <span className="num">
               {safeIdx + 1} / {deck.length}
             </span>
@@ -147,10 +152,10 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
             {/* Keyed so a new card appears face up instead of flipping back over its answer */}
             <div key={card.id} className={`flashcard-inner ${flipped ? 'flipped' : ''}`}>
               <div className="flashcard-face front" aria-hidden={flipped}>
-                <div className="chip-row">
-                  <span className="chip chip-dom">{DOMAIN_MAP[card.domainId].shortLabel}</span>
-                  <span className="chip">{card.category}</span>
-                  {isMastered && <span className="chip chip-success">Mastered</span>}
+                <div className="meta-row">
+                  <span className="meta strong">{DOMAIN_MAP[card.domainId].shortLabel}</span>
+                  <span className="meta">{card.category}</span>
+                  {isMastered && <span className="meta done">Mastered</span>}
                 </div>
                 <p className="flashcard-prompt">{card.front}</p>
                 <span className="flashcard-hint">
@@ -158,9 +163,9 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
                 </span>
               </div>
               <div className="flashcard-face back" aria-hidden={!flipped}>
-                <div className="chip-row">
-                  <span className="chip chip-dom">Answer</span>
-                  {card.pageRef && <span className="chip">{card.pageRef}</span>}
+                <div className="meta-row">
+                  <span className="meta strong">Answer</span>
+                  {card.pageRef && <span className="meta">{card.pageRef}</span>}
                 </div>
                 <p className="flashcard-answer">{card.back}</p>
                 <span className="flashcard-hint">
@@ -179,7 +184,7 @@ export const FlashcardsView: React.FC<FlashcardsViewProps> = ({
               <ArrowLeft size={17} aria-hidden="true" /> Previous
             </button>
             <button
-              className={`btn btn-outline btn-master ${isMastered ? 'on' : ''}`}
+              className={`btn btn-outline ${isMastered ? 'learned' : ''}`}
               aria-pressed={isMastered}
               onClick={() => {
                 if (unmasteredOnly) setFlipped(false);

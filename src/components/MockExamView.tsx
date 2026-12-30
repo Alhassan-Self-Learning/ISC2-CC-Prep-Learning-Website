@@ -7,10 +7,10 @@ import {
   FocusHeader,
   McqOptions,
   PageHeader,
-  ProgressBar,
-  ProgressRing,
   QuestionNav,
   QuestionReview,
+  ScoreScale,
+  SegmentStrip,
 } from './ui';
 import type { DomainId, MockExamAttempt, PracticeQuestion } from '../types';
 
@@ -285,8 +285,6 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
           sub={`${answeredCount} of ${questions.length} answered`}
           onExit={() => setConfirmDialog('exit')}
           exitLabel="Pause"
-          progress={(answeredCount / questions.length) * 100}
-          progressLabel="Questions answered"
           actions={
             <>
               <span className={`counter ${lowTime ? 'low' : ''}`} role="timer">
@@ -310,15 +308,16 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
             </div>
           )}
 
-          <section className="card question-card">
-            <div className="card-top">
-              <div className="chip-row">
-                <span className="chip chip-dom">
+          <section className="question">
+            <div className="question-ask">
+              <div className="meta-row">
+                <span className="meta strong">
                   Question {currentIdx + 1} of {questions.length}
                 </span>
-                <span className="chip">{DOMAIN_MAP[currentQ.domainId].shortLabel}</span>
-                <span className="chip">{currentQ.topic}</span>
+                <span className="meta">{DOMAIN_MAP[currentQ.domainId].shortLabel}</span>
+                <span className="meta">{currentQ.topic}</span>
               </div>
+              <h2 className="q-stem">{currentQ.question}</h2>
               <button
                 className={`btn btn-sm btn-flag ${flagged[currentQ.id] ? 'on' : ''}`}
                 aria-pressed={Boolean(flagged[currentQ.id])}
@@ -330,33 +329,33 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
               </button>
             </div>
 
-            <h2 className="q-stem">{currentQ.question}</h2>
+            <div className="question-answer">
+              <McqOptions
+                choices={currentQ.choices}
+                correctIndex={currentQ.correctIndex}
+                picked={answers[currentQ.id]}
+                graded={false}
+                onPick={(ci) => setAnswers((prev) => ({ ...prev, [currentQ.id]: ci }))}
+              />
 
-            <McqOptions
-              choices={currentQ.choices}
-              correctIndex={currentQ.correctIndex}
-              picked={answers[currentQ.id]}
-              graded={false}
-              onPick={(ci) => setAnswers((prev) => ({ ...prev, [currentQ.id]: ci }))}
-            />
-
-            <div className="question-footer">
-              <button
-                className="btn btn-outline"
-                disabled={currentIdx === 0}
-                onClick={() => setCurrentIdx((i) => i - 1)}
-              >
-                <ArrowLeft size={17} aria-hidden="true" /> Previous
-              </button>
-              {currentIdx < questions.length - 1 ? (
-                <button className="btn btn-primary" onClick={() => setCurrentIdx((i) => i + 1)}>
-                  Next <ArrowRight size={17} aria-hidden="true" />
+              <div className="question-footer">
+                <button
+                  className="btn btn-outline"
+                  disabled={currentIdx === 0}
+                  onClick={() => setCurrentIdx((i) => i - 1)}
+                >
+                  <ArrowLeft size={17} aria-hidden="true" /> Previous
                 </button>
-              ) : (
-                <button className="btn btn-primary" onClick={() => setConfirmDialog('submit')}>
-                  Finish and grade
-                </button>
-              )}
+                {currentIdx < questions.length - 1 ? (
+                  <button className="btn btn-primary" onClick={() => setCurrentIdx((i) => i + 1)}>
+                    Next <ArrowRight size={17} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button className="btn btn-primary" onClick={() => setConfirmDialog('submit')}>
+                    Finish and grade
+                  </button>
+                )}
+              </div>
             </div>
           </section>
 
@@ -440,11 +439,12 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
     return (
       <div className="page narrow">
         <PageHeader title="Mock exam result" />
-        <section className={`card result-card ${lastResult.passed ? 'passed' : ''}`}>
-          <ProgressRing value={lastResult.scaledScore / 10} size={148} stroke={14}>
-            <strong>{lastResult.scaledScore}</strong>
-            <span>of 1000</span>
-          </ProgressRing>
+        <section className="card result-card">
+          <p className="result-score">
+            {lastResult.scaledScore}
+            <span> of 1000</span>
+          </p>
+          <ScoreScale scores={[lastResult.scaledScore]} />
           <div>
             <h2 className="result-title">
               {lastResult.passed ? 'You passed' : 'Below the 700 pass mark'}
@@ -458,7 +458,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                 <RotateCcw size={17} aria-hidden="true" /> New mock exam
               </button>
               <button className="btn btn-outline" onClick={onExit}>
-                Back to learning path
+                Back to all reels
               </button>
             </div>
           </div>
@@ -473,14 +473,19 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
               const right = qs.filter((item) => answers[item.id] === item.correctIndex).length;
               const p = Math.round((right / qs.length) * 100);
               return (
-                <li key={d.id} className={`domain-${d.id}`}>
+                <li key={d.id}>
                   <span>
                     {d.shortLabel}: {d.title}
                   </span>
                   <span className="num">
                     {right} of {qs.length} ({p}%)
                   </span>
-                  <ProgressBar value={p} label={`${d.shortLabel} score`} />
+                  <SegmentStrip
+                    label={`${d.shortLabel}: ${right} of ${qs.length} correct`}
+                    states={qs.map((item) =>
+                      answers[item.id] === item.correctIndex ? 'correct' : 'wrong',
+                    )}
+                  />
                 </li>
               );
             })}
@@ -532,22 +537,23 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
 
       <section>
         <h2 className="section-heading">Choose a length</h2>
-        <div className="exam-options">
+        <ul className="exam-options">
           {EXAM_OPTIONS.map((opt) => (
-            <button
-              key={opt.size}
-              className={`card exam-option ${opt.recommended ? 'recommended' : ''}`}
-              onClick={() => startExam(opt.size)}
-            >
+            <li key={opt.size}>
               <span className="exam-size">{opt.size}</span>
-              <span className="exam-unit">questions, {opt.time}</span>
-              <span className="exam-desc">{opt.desc}</span>
-              <span className={`btn ${opt.recommended ? 'btn-primary' : 'btn-outline'}`}>
-                Start exam
-              </span>
-            </button>
+              <div>
+                <p className="exam-unit">questions, {opt.time}</p>
+                <p className="exam-desc">{opt.desc}</p>
+              </div>
+              <button
+                className={`btn ${opt.recommended ? 'btn-primary' : 'btn-outline'}`}
+                onClick={() => startExam(opt.size)}
+              >
+                Start {opt.size} questions
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
         <p className="fine-print">
           The 25 and 50-question exams follow these weights: Domain 1 (24%), Domain 2 (17%), Domain
           3 (20%), Domain 4 (21%), Domain 5 (13%) and the AI Chapter (5%).
@@ -557,6 +563,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
       {pastAttempts.length > 0 && (
         <section className="card">
           <h2 className="card-title">Past attempts</h2>
+          <ScoreScale scores={pastAttempts.map((a) => a.scaledScore)} />
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -576,7 +583,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({
                       {a.correctCount} of {a.totalQuestions}
                     </td>
                     <td>
-                      <span className={`chip ${a.passed ? 'chip-success' : ''}`}>
+                      <span className={`verdict ${a.passed ? 'right' : ''}`}>
                         {a.passed ? 'Passed' : 'Below 700'}
                       </span>
                     </td>

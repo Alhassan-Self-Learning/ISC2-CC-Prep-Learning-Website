@@ -15,9 +15,9 @@ import {
   DialogHeader,
   FocusHeader,
   McqOptions,
-  ProgressRing,
   QuestionNav,
   QuestionReview,
+  SegmentStrip,
 } from './ui';
 import type { AppSettings, DomainSection } from '../types';
 
@@ -125,6 +125,7 @@ export const PracticeQuizView: React.FC<PracticeQuizViewProps> = ({
     clearDraft(domain.id);
     setConfirmDialog(null);
     setSubmitted(true);
+    window.scrollTo(0, 0);
     onFinish(score, missedIds, correctIds);
   }, [answers, domain.id, onFinish, questions]);
 
@@ -190,13 +191,11 @@ export const PracticeQuizView: React.FC<PracticeQuizViewProps> = ({
   const showFeedback = immediate && picked !== undefined;
 
   return (
-    <div className={`focus-view domain-${domain.id}`}>
+    <div className="focus-view">
       <FocusHeader
         title={`${domain.shortLabel} practice quiz`}
         sub={domain.title}
         onExit={requestExit}
-        progress={submitted ? undefined : (answeredCount / questions.length) * 100}
-        progressLabel="Questions answered"
         actions={
           !submitted && (
             <span className="counter">
@@ -226,14 +225,15 @@ export const PracticeQuizView: React.FC<PracticeQuizViewProps> = ({
 
         {!submitted ? (
           <>
-            <section className="card question-card">
-              <div className="card-top">
-                <div className="chip-row">
-                  <span className="chip chip-dom">
+            <section className="question">
+              <div className="question-ask">
+                <div className="meta-row">
+                  <span className="meta strong">
                     Question {currentIdx + 1} of {questions.length}
                   </span>
-                  <span className="chip">{q.topic}</span>
+                  <span className="meta">{q.topic}</span>
                 </div>
+                <h2 className="q-stem">{q.question}</h2>
                 <button
                   className={`btn btn-sm btn-flag ${flagged[q.id] ? 'on' : ''}`}
                   aria-pressed={Boolean(flagged[q.id])}
@@ -244,70 +244,70 @@ export const PracticeQuizView: React.FC<PracticeQuizViewProps> = ({
                 </button>
               </div>
 
-              <h2 className="q-stem">{q.question}</h2>
+              <div className="question-answer">
+                <McqOptions
+                  choices={q.choices}
+                  correctIndex={q.correctIndex}
+                  picked={picked}
+                  graded={showFeedback}
+                  locked={showFeedback}
+                  onPick={selectChoice}
+                />
 
-              <McqOptions
-                choices={q.choices}
-                correctIndex={q.correctIndex}
-                picked={picked}
-                graded={showFeedback}
-                locked={showFeedback}
-                onPick={selectChoice}
-              />
-
-              <div aria-live="polite">
-                {showFeedback && (
-                  <div className={`feedback ${picked === q.correctIndex ? 'right' : 'wrong'}`}>
-                    <span className="feedback-text">
-                      {picked === q.correctIndex ? (
-                        <>
-                          <CheckCircle2 size={22} aria-hidden="true" />
-                          <strong>Correct</strong>
-                        </>
-                      ) : (
-                        <>
-                          <XCircle size={22} aria-hidden="true" />
-                          <span>
-                            <strong>Not quite.</strong> The answer is{' '}
-                            {String.fromCharCode(65 + q.correctIndex)}.
-                          </span>
-                        </>
+                <div aria-live="polite">
+                  {showFeedback && (
+                    <div className={`feedback ${picked === q.correctIndex ? 'right' : 'wrong'}`}>
+                      <span className="feedback-text">
+                        {picked === q.correctIndex ? (
+                          <>
+                            <CheckCircle2 size={22} aria-hidden="true" />
+                            <strong>Correct</strong>
+                          </>
+                        ) : (
+                          <>
+                            <XCircle size={22} aria-hidden="true" />
+                            <span>
+                              <strong>Not quite.</strong> The answer is{' '}
+                              {String.fromCharCode(65 + q.correctIndex)}.
+                            </span>
+                          </>
+                        )}
+                      </span>
+                      {picked !== q.correctIndex && (
+                        <button
+                          className="btn btn-outline btn-sm"
+                          onClick={() => onOpenReels(findRelatedReelIndex(domain.id, q.topic))}
+                        >
+                          <span>Review this reel</span>
+                          <ExternalLink size={14} aria-hidden="true" />
+                        </button>
                       )}
-                    </span>
-                    {picked !== q.correctIndex && (
-                      <button
-                        className="btn btn-outline btn-sm"
-                        onClick={() => onOpenReels(findRelatedReelIndex(domain.id, q.topic))}
-                      >
-                        <span>Review this reel</span>
-                        <ExternalLink size={14} aria-hidden="true" />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+                    </div>
+                  )}
+                </div>
 
-              <div className="question-footer">
-                <button
-                  className="btn btn-outline"
-                  disabled={currentIdx === 0}
-                  onClick={() => setCurrentIdx((i) => i - 1)}
-                >
-                  <ArrowLeft size={17} aria-hidden="true" /> Previous
-                </button>
-                {isLast || answeredCount === questions.length ? (
+                <div className="question-footer">
                   <button
-                    className="btn btn-primary"
-                    onClick={requestSubmit}
-                    disabled={answeredCount === 0}
+                    className="btn btn-outline"
+                    disabled={currentIdx === 0}
+                    onClick={() => setCurrentIdx((i) => i - 1)}
                   >
-                    Finish and grade
+                    <ArrowLeft size={17} aria-hidden="true" /> Previous
                   </button>
-                ) : (
-                  <button className="btn btn-primary" onClick={() => setCurrentIdx((i) => i + 1)}>
-                    Next <ArrowRight size={17} aria-hidden="true" />
-                  </button>
-                )}
+                  {isLast || answeredCount === questions.length ? (
+                    <button
+                      className="btn btn-primary"
+                      onClick={requestSubmit}
+                      disabled={answeredCount === 0}
+                    >
+                      Finish and grade
+                    </button>
+                  ) : (
+                    <button className="btn btn-primary" onClick={() => setCurrentIdx((i) => i + 1)}>
+                      Next <ArrowRight size={17} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
 
@@ -348,24 +348,31 @@ export const PracticeQuizView: React.FC<PracticeQuizViewProps> = ({
         ) : (
           <>
             <section className="card result-card">
-              <ProgressRing value={pct} size={132} stroke={13}>
-                <strong>{pct}%</strong>
-              </ProgressRing>
+              <p className="result-score">
+                {totalCorrect}
+                <span> of {questions.length}</span>
+              </p>
+              <SegmentStrip
+                label={`${totalCorrect} of ${questions.length} correct, in question order`}
+                states={questions.map((item) =>
+                  answers[item.id] === item.correctIndex ? 'correct' : 'wrong',
+                )}
+              />
               <div>
                 <h2 className="result-title">
                   {passed ? 'You hit the 70% target' : 'Not at 70% yet'}
                 </h2>
                 <p className="result-text">
-                  {totalCorrect} of {questions.length} correct.{' '}
+                  You scored {pct}%.{' '}
                   {totalCorrect < questions.length &&
-                    'The ones you missed are saved in Weak spots.'}
+                    'The questions you missed are saved in Weak spots.'}
                 </p>
                 <div className="btn-row">
                   <button
                     className={`btn ${passed ? 'btn-primary' : 'btn-outline'}`}
                     onClick={onExit}
                   >
-                    Back to learning path
+                    Back to all reels
                   </button>
                   <button
                     className={`btn ${passed ? 'btn-outline' : 'btn-primary'}`}

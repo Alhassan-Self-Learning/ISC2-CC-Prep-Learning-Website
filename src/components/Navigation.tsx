@@ -10,18 +10,17 @@ import {
   Timer,
   Zap,
 } from 'lucide-react';
-import { DOMAINS, FLASHCARDS } from '../data';
-import type { AppView, DomainId, StudyProgress } from '../types';
+import type { AppView } from '../types';
 
 export const ProductMark: React.FC = () => (
-  <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+  <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
     <path
       d="M16 2.5 27.5 7v8.600c0 7-4.8 11.7-11.5 13.900C9.3 27.3 4.5 22.6 4.5 15.600V7z"
-      fill="var(--ink)"
+      fill="currentColor"
     />
     <path
       d="m10.5 16 4 4 7.5-8.5"
-      stroke="var(--mark-stroke)"
+      stroke="var(--mark-check)"
       strokeWidth="3.4"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -41,96 +40,68 @@ const TABS: Array<{ view: AppView; label: string; Icon: typeof Zap }> = [
   { view: { type: 'saved' }, label: 'Weak spots', Icon: Target },
 ];
 
-interface SidebarProps {
+interface TopBarProps {
   view: AppView;
-  progress: StudyProgress;
+  missedCount: number;
   isDark: boolean;
   onNavigate: (view: AppView) => void;
-  onOpenReel: (domainId: DomainId) => void;
   onSearch: () => void;
   onToggleTheme: () => void;
   onSettings: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({
+/** Site header. The links move to the bottom tabs on tablets and phones. */
+export const TopBar: React.FC<TopBarProps> = ({
   view,
-  progress,
+  missedCount,
   isDark,
   onNavigate,
-  onOpenReel,
   onSearch,
   onToggleTheme,
   onSettings,
 }) => (
-  <aside className="app-sidebar">
+  <header className="topbar">
     <button className="brand" onClick={() => onNavigate({ type: 'hub' })}>
       <ProductMark />
-      <span>
-        <span className="brand-name">CC Field Guide</span>
-        <span className="brand-sub">ISC2 CC, 2nd Ed.</span>
-      </span>
+      <span>CC Field Guide</span>
     </button>
 
-    <button className="sidebar-search" onClick={onSearch}>
-      <Search size={17} aria-hidden="true" />
-      <span>Search reels</span>
-      <kbd>Ctrl K</kbd>
-    </button>
-
-    <nav className="sidebar-nav" aria-label="Main">
-      {TABS.map(({ view: target, label, Icon }) => (
+    <nav className="topnav" aria-label="Main">
+      {TABS.map(({ view: target, label }) => (
         <button
           key={target.type}
-          className="nav-row"
           aria-current={view.type === target.type ? 'page' : undefined}
           onClick={() => onNavigate(target)}
         >
-          <Icon size={19} aria-hidden="true" />
-          <span className="nav-label">{label}</span>
-          {target.type === 'flashcards' && (
-            <span className="nav-meta">
-              {progress.masteredFlashcards.length}/{FLASHCARDS.length}
+          <span>{label}</span>
+          {target.type === 'saved' && missedCount > 0 && (
+            <span className="count">
+              {missedCount}
+              <span className="sr-only"> missed questions</span>
             </span>
-          )}
-          {target.type === 'saved' && progress.missedQuestionIds.length > 0 && (
-            <span className="nav-badge">{progress.missedQuestionIds.length}</span>
           )}
         </button>
       ))}
     </nav>
 
-    <h2 className="sidebar-heading">Domains</h2>
-    <nav className="sidebar-nav" aria-label="Domains">
-      {DOMAINS.map((d) => {
-        const done = d.reels.filter((r) => progress.completedReels.includes(r.id)).length;
-        return (
-          <button
-            key={d.id}
-            className={`nav-row nav-domain domain-${d.id}`}
-            onClick={() => onOpenReel(d.id)}
-            title={`${d.shortLabel}: ${d.title}`}
-          >
-            <span className="domain-dot" aria-hidden="true">
-              {d.id === 'ai' ? 'AI' : d.id.slice(1)}
-            </span>
-            <span className="nav-label">{d.title}</span>
-            <span className="nav-meta">{Math.round((done / d.reels.length) * 100)}%</span>
-          </button>
-        );
-      })}
-    </nav>
-
-    <div className="sidebar-footer">
-      <button className="nav-row" onClick={onToggleTheme}>
-        {isDark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}
-        <span className="nav-label">{isDark ? 'Light mode' : 'Dark mode'}</span>
+    <div className="topbar-actions">
+      <button className="search-trigger" onClick={onSearch} aria-label="Search reels">
+        <Search size={19} aria-hidden="true" />
+        <span>Search reels</span>
+        <kbd>Ctrl K</kbd>
       </button>
-      <button className="nav-row" onClick={onSettings}>
-        <Settings size={19} aria-hidden="true" />
-        <span className="nav-label">Settings</span>
+      <button
+        className="icon-btn"
+        onClick={onToggleTheme}
+        aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      >
+        {isDark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
+      </button>
+      <button className="icon-btn" onClick={onSettings} aria-label="Settings">
+        <Settings size={20} aria-hidden="true" />
       </button>
     </div>
-  </aside>
+  </header>
 );
 
 interface BottomTabsProps {
@@ -151,7 +122,7 @@ export const BottomTabs: React.FC<BottomTabsProps> = ({ view, missedCount, onNav
         <span className="bottom-tab-icon">
           <Icon size={22} aria-hidden="true" />
           {target.type === 'saved' && missedCount > 0 && (
-            <span className="nav-badge">
+            <span className="count">
               {missedCount}
               <span className="sr-only"> missed questions</span>
             </span>

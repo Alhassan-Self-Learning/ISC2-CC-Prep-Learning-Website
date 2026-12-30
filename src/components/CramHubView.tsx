@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { AlertTriangle, ExternalLink, Lightbulb, Sparkles } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { DOMAINS } from '../data';
 import { DomainFilter, PageHeader } from './ui';
-import type { DomainId } from '../types';
+import type { DomainId, ReelCallout } from '../types';
 
 interface CramHubViewProps {
   onJumpToReel: (domainId: DomainId, reelIndex: number) => void;
@@ -17,19 +17,28 @@ const TABS: Array<{ id: CramTab; label: string }> = [
   { id: 'frameworks', label: 'Frameworks' },
 ];
 
+const CALLOUT_GROUPS: Array<{ variant: ReelCallout['variant']; heading: string }> = [
+  { variant: 'trap', heading: 'Exam traps' },
+  { variant: 'memory', heading: 'Memory hooks' },
+  { variant: 'tip', heading: 'Exam tips' },
+];
+
+/** Titles that only repeat the group heading */
+const GENERIC_TITLE = /^(exam (trap|tip)|memory hook)$/i;
+
 export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
   const [tab, setTab] = useState<CramTab>('traps');
   const [domainFilter, setDomainFilter] = useState<DomainId | 'all'>('all');
 
-  const allCallouts = DOMAINS.flatMap((d) =>
+  const inFilter = (id: DomainId) => domainFilter === 'all' || domainFilter === id;
+  const callouts = DOMAINS.filter((d) => inFilter(d.id)).flatMap((d) =>
     d.reels.flatMap((r, idx) => {
       const items = [];
       if (r.callout) items.push({ domain: d, reel: r, idx, callout: r.callout });
       if (r.secondaryCallout) items.push({ domain: d, reel: r, idx, callout: r.secondaryCallout });
       return items;
     }),
-  ).filter((item) => ['trap', 'tip', 'memory'].includes(item.callout.variant));
-  const inFilter = (id: DomainId) => domainFilter === 'all' || domainFilter === id;
+  );
 
   return (
     <div className="page">
@@ -56,36 +65,29 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
       )}
 
       {tab === 'traps' && (
-        <div className="callout-grid">
-          {allCallouts
-            .filter((entry) => inFilter(entry.domain.id))
-            .map((entry) => {
-              const Icon =
-                entry.callout.variant === 'trap'
-                  ? AlertTriangle
-                  : entry.callout.variant === 'memory'
-                    ? Sparkles
-                    : Lightbulb;
-              return (
-                <article
-                  key={`${entry.reel.id}-${entry.callout.title}`}
-                  className={`callout-box ${entry.callout.variant}`}
-                >
-                  <h2 className="callout-title">
-                    <Icon size={18} aria-hidden="true" />
-                    <span>{entry.callout.title}</span>
-                  </h2>
-                  <p className="callout-body">{entry.callout.body}</p>
-                  <button
-                    className="callout-link"
-                    onClick={() => onJumpToReel(entry.domain.id, entry.idx)}
-                  >
-                    {entry.domain.shortLabel}, reel {entry.idx + 1}
-                    <ExternalLink size={14} aria-hidden="true" />
-                  </button>
-                </article>
-              );
-            })}
+        <div className="cram-groups">
+          {CALLOUT_GROUPS.map(({ variant, heading }) => {
+            const entries = callouts.filter((entry) => entry.callout.variant === variant);
+            if (entries.length === 0) return null;
+            return (
+              <section key={variant} className={`cram-group ${variant}`}>
+                <h2>
+                  <span>{heading}</span> <span className="count">{entries.length}</span>
+                </h2>
+                <ul>
+                  {entries.map(({ domain, reel, idx, callout }) => (
+                    <li key={`${reel.id}-${callout.title}`}>
+                      {!GENERIC_TITLE.test(callout.title.trim()) && <h3>{callout.title}</h3>}
+                      <p>{callout.body}</p>
+                      <button className="text-link" onClick={() => onJumpToReel(domain.id, idx)}>
+                        {domain.shortLabel}, reel {idx + 1}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
         </div>
       )}
 
@@ -96,10 +98,10 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
             const qr = qrIdx >= 0 ? d.reels[qrIdx] : null;
             if (!qr || !qr.numberedList) return null;
             return (
-              <section key={d.id} className={`card domain-${d.id}`}>
+              <section key={d.id} className="card">
                 <div className="card-top">
                   <div>
-                    <span className="chip chip-dom">{d.shortLabel}</span>
+                    <span className="meta strong">{d.shortLabel}</span>
                     <h2 className="card-title">{qr.title}</h2>
                   </div>
                   <button
@@ -111,10 +113,7 @@ export const CramHubView: React.FC<CramHubViewProps> = ({ onJumpToReel }) => {
                 </div>
                 <ol className="reel-numbered">
                   {qr.numberedList.map((line, li) => (
-                    <li key={li}>
-                      <span className="reel-num-index">{li + 1}</span>
-                      <span>{line}</span>
-                    </li>
+                    <li key={li}>{line}</li>
                   ))}
                 </ol>
               </section>

@@ -59,7 +59,7 @@ export const SavedAndWeakSpotsView: React.FC<SavedAndWeakSpotsViewProps> = ({
           <h2>Nothing to re-drill</h2>
           <p>Questions you miss in a practice quiz or mock exam show up here.</p>
           <button className="btn btn-primary" onClick={onExit}>
-            Go to learning path
+            Go to all reels
           </button>
         </div>
       )}
@@ -69,11 +69,11 @@ export const SavedAndWeakSpotsView: React.FC<SavedAndWeakSpotsViewProps> = ({
           {missedQuestions.map((q) => {
             const picked = drillAnswers[q.id];
             return (
-              <article key={q.id} className={`card domain-${q.domainId}`}>
+              <article key={q.id} className="card">
                 <div className="card-top">
-                  <div className="chip-row">
-                    <span className="chip chip-dom">{DOMAIN_MAP[q.domainId].shortLabel}</span>
-                    <span className="chip">{q.topic}</span>
+                  <div className="meta-row">
+                    <span className="meta strong">{DOMAIN_MAP[q.domainId].shortLabel}</span>
+                    <span className="meta">{q.topic}</span>
                   </div>
                   <button
                     className="btn btn-outline btn-sm"
@@ -118,7 +118,7 @@ export const SavedAndWeakSpotsView: React.FC<SavedAndWeakSpotsViewProps> = ({
           <h2>No saved reels yet</h2>
           <p>Press Save on any reel, or the B key, to keep it here for revision.</p>
           <button className="btn btn-primary" onClick={onExit}>
-            Go to learning path
+            Go to all reels
           </button>
         </div>
       )}
@@ -126,11 +126,11 @@ export const SavedAndWeakSpotsView: React.FC<SavedAndWeakSpotsViewProps> = ({
       {tab === 'bookmarks' && savedReelEntries.length > 0 && (
         <div className="stack">
           {savedReelEntries.map(({ domain, reel, index }) => (
-            <article key={reel.id} className={`card saved-reel domain-${domain.id}`}>
+            <article key={reel.id} className="card saved-reel">
               <div>
-                <div className="chip-row">
-                  <span className="chip chip-dom">{domain.shortLabel}</span>
-                  <span className="chip">Reel {index + 1}</span>
+                <div className="meta-row">
+                  <span className="meta strong">{domain.shortLabel}</span>
+                  <span className="meta">Reel {index + 1}</span>
                 </div>
                 <h2 className="card-title">{reel.title}</h2>
                 <p className="saved-chapter">{reel.chapter}</p>
